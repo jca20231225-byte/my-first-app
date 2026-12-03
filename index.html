@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATC 投稿メーカー</title>
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --panel: #171717;
+    --line: #2a2a2a;
+    --text: #f2f2f2;
+    --muted: #9a9a9a;
+    --gold: #c9a96e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Helvetica Neue", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    line-height: 1.6;
+  }
+  header { padding: 32px 16px 16px; text-align: center; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 28px; letter-spacing: .3em; font-weight: 800; }
+  header p { margin: 6px 0 0; color: var(--gold); letter-spacing: .2em; font-size: 12px; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 24px; }
+  @media (min-width: 800px) { main { grid-template-columns: 1fr 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); padding: 20px; }
+  h2 { margin: 0 0 16px; font-size: 13px; letter-spacing: .25em; color: var(--gold); font-weight: 600; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 4px; }
+  input, select, textarea {
+    width: 100%; background: #0d0d0d; color: var(--text);
+    border: 1px solid var(--line); padding: 10px; font: inherit; font-size: 15px;
+  }
+  textarea { min-height: 80px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 1px solid var(--gold); border-color: var(--gold); }
+  button {
+    background: var(--text); color: var(--bg); border: 0; padding: 12px 18px;
+    font: inherit; font-weight: 700; letter-spacing: .15em; cursor: pointer;
+  }
+  button.ghost { background: transparent; color: var(--gold); border: 1px solid var(--gold); padding: 6px 12px; font-size: 12px; }
+  .row { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+  .out { margin-bottom: 20px; }
+  .out-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .out-head span { font-size: 12px; color: var(--muted); letter-spacing: .1em; }
+  pre {
+    white-space: pre-wrap; word-break: break-word; margin: 0; background: #0d0d0d;
+    border: 1px solid var(--line); padding: 12px; font: inherit; font-size: 14px; min-height: 48px;
+  }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--gold);
+    color: #000; padding: 8px 16px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ATC</h1>
+  <p>STREET × LUXURY — 日常を、非日常に。</p>
+</header>
+
+<main>
+  <section>
+    <h2>INPUT</h2>
+
+    <label for="type">投稿の種類</label>
+    <select id="type">
+      <option value="event">イベント告知</option>
+      <option value="shop">お店・テナント紹介</option>
+      <option value="season">季節・スポット紹介</option>
+      <option value="news">お知らせ</option>
+    </select>
+
+    <label for="title">タイトル（イベント名・店名・テーマ）</label>
+    <input id="title" placeholder="例：ナイトマーケット">
+
+    <label for="date">日時</label>
+    <input id="date" placeholder="例：12/20(土)〜12/21(日) 17:00〜21:00">
+
+    <label for="place">場所</label>
+    <input id="place" placeholder="例：ATC 海側デッキ">
+
+    <label for="detail">内容メモ（箇条書きでOK）</label>
+    <textarea id="detail" placeholder="例：&#10;フード20店舗&#10;DJライブ&#10;夕日と夜景が見える"></textarea>
+
+    <label for="tags">追加のハッシュタグ（スペース区切り）</label>
+    <input id="tags" placeholder="例：#クリスマス #夜景">
+
+    <details>
+      <summary>毎回入れる定型文（営業時間・アクセスなど）</summary>
+      <label for="footer">定型文（この端末に保存されます）</label>
+      <textarea id="footer" placeholder="例：&#10;営業時間：〇〇&#10;アクセス：〇〇"></textarea>
+      <label for="baseTags">いつも付けるハッシュタグ</label>
+      <input id="baseTags" placeholder="#ATC #大阪 #南港">
+    </details>
+
+    <div class="row">
+      <button id="gen">GENERATE</button>
+      <button id="again" class="ghost">別の言い回し</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>OUTPUT</h2>
+    <div class="out">
+      <div class="out-head"><span>INSTAGRAM キャプション</span><button class="ghost" data-copy="igCaption">コピー</button></div>
+      <pre id="igCaption"></pre>
+    </div>
+    <div class="out">
+      <div class="out-head"><span>YOUTUBE タイトル</span><button class="ghost" data-copy="ytTitle">コピー</button></div>
+      <pre id="ytTitle"></pre>
+    </div>
+    <div class="out">
+      <div class="out-head"><span>YOUTUBE 説明文</span><button class="ghost" data-copy="ytDesc">コピー</button></div>
+      <pre id="ytDesc"></pre>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast">コピーしました</div>
+
+<script>
+// 世界観のことば（ストリート × ラグジュアリー）
+const HOOKS = {
+  event:  ["THE NIGHT IS OURS.", "NO ORDINARY WEEKEND.", "UNLOCK THE STREET.", "THIS IS THE MOMENT."],
+  shop:   ["NEW SPOT, NEW MOOD.", "CURATED FOR YOU.", "STREET MEETS CLASS.", "FIND YOUR SIGNATURE."],
+  season: ["SEASON MODE: ON.", "SAME PLACE, NEW SCENE.", "GOLDEN HOUR AT ATC.", "SEE IT DIFFERENTLY."],
+  news:   ["UPDATE.", "HEADS UP.", "INFO DROP.", "STAY TUNED."],
+};
+const LEADS = {
+  event:  ["いつもの場所が、今夜だけはステージになる。", "日常の延長線に、非日常を。", "見慣れた景色が、ちょっと特別に変わる日。"],
+  shop:   ["ふらっと寄れるのに、ちゃんと特別。", "日常に、ひとつ上の選択肢を。", "ストリートの気軽さと、上質のこだわり。"],
+  season: ["同じ場所でも、季節で表情が変わる。", "海と光が、日常を切り取る。", "いつもの景色を、少しだけ違う角度で。"],
+  news:   ["ATCからのお知らせです。", "ご来館前にチェックしてください。"],
+};
+const CLOSERS = ["日常を、非日常に。— ATC", "Everyday, Extraordinary. — ATC", "ATC / STREET × LUXURY"];
+const YT_PREFIX = { event: "EVENT", shop: "SPOT", season: "SCENE", news: "INFO" };
+const TYPE_TAGS = {
+  event: ["#大阪イベント", "#週末のおでかけ"],
+  shop: ["#大阪グルメ", "#大阪ショッピング"],
+  season: ["#大阪観光", "#大阪デートスポット"],
+  news: ["#お知らせ"],
+};
+
+const $ = (id) => document.getElementById(id);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const val = (id) => $(id).value.trim();
+
+function bullets(text) {
+  return text.split(/\n+/).map(s => s.replace(/^[-・*\s]+/, "").trim()).filter(Boolean);
+}
+
+function hashtags(type) {
+  const all = [val("baseTags"), TYPE_TAGS[type].join(" "), val("tags")]
+    .join(" ").split(/\s+/).filter(Boolean)
+    .map(t => t.startsWith("#") ? t : "#" + t);
+  return [...new Set(all)].join(" ");
+}
+
+function generate() {
+  const type = val("type");
+  const title = val("title") || "（タイトル）";
+  const date = val("date");
+  const place = val("place");
+  const items = bullets($("detail").value);
+  const footer = val("footer");
+  const hook = pick(HOOKS[type]);
+  const lead = pick(LEADS[type]);
+  const closer = pick(CLOSERS);
+
+  // Instagram
+  const ig = [hook, "", `【${title}】`, lead, ""];
+  if (date) ig.push(`DATE｜${date}`);
+  if (place) ig.push(`PLACE｜${place}`);
+  if (date || place) ig.push("");
+  if (items.length) { items.forEach(i => ig.push(`— ${i}`)); ig.push(""); }
+  if (footer) { ig.push(footer, ""); }
+  ig.push(closer, "", hashtags(type));
+  $("igCaption").textContent = ig.join("\n");
+
+  // YouTube タイトル（100文字まで）
+  const ytT = `【${YT_PREFIX[type]}】${title}｜${hook.replace(/\.$/, "")}｜ATC`;
+  $("ytTitle").textContent = ytT.slice(0, 100);
+
+  // YouTube 説明文
+  const yt = [`${lead}`, "", `■ ${title}`];
+  if (date) yt.push(`日時：${date}`);
+  if (place) yt.push(`場所：${place}`);
+  if (items.length) { yt.push(""); items.forEach(i => yt.push(`・${i}`)); }
+  if (footer) { yt.push("", footer); }
+  yt.push("", closer, "", hashtags(type).split(" ").slice(0, 3).join(" "));
+  $("ytDesc").textContent = yt.join("\n");
+}
+
+// 定型文の保存（この端末だけ）
+["footer", "baseTags"].forEach(id => {
+  try { const v = localStorage.getItem("atc_" + id); if (v !== null) $(id).value = v; } catch (e) {}
+  $(id).addEventListener("input", () => { try { localStorage.setItem("atc_" + id, $(id).value); } catch (e) {} });
+});
+if (!$("baseTags").value) $("baseTags").value = "#ATC #大阪 #南港";
+
+$("gen").addEventListener("click", generate);
+$("again").addEventListener("click", generate);
+
+document.querySelectorAll("[data-copy]").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    const text = $(btn.dataset.copy).textContent;
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+      const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t);
+      t.select(); document.execCommand("copy"); t.remove();
+    }
+    const toast = $("toast"); toast.classList.add("show");
+    setTimeout(() => toast.classList.remove("show"), 1200);
+  });
+});
+</script>
+</body>
+</html>
