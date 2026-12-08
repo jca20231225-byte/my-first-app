@@ -46,6 +46,11 @@ const say = t => post({ type: 'message', message: { type: 'text', text: t } });
 
 post({ type: 'follow' });
 let last = sent.at(-1).body.messages;
+// 最初はオープニングの音声（ファイル未設定なら字幕）と「物語をはじめる」ボタン
+assert.match(JSON.stringify(last), /オープニング/);
+assert.strictEqual(last.at(-1).quickReply.items[0].action.text, '物語をはじめる');
+say('物語をはじめる');
+last = sent.at(-1).body.messages;
 // 画像：URLがあれば画像で、無ければ代わりの文字で送る
 const imgMsg = ctx.toLine_({ characters: {} }, [{ speaker: 'カオル（1997）', text: '表', img: { name: 'a.jpg', url: 'https://www.dropbox.com/scl/fi/x/a.jpg?rlkey=k&dl=0' } }, { speaker: '', text: '表の文字', img: { name: 'b.jpg', url: '' } }], []);
 assert.deepStrictEqual([imgMsg[0].type, imgMsg[0].originalContentUrl], ['image', 'https://dl.dropboxusercontent.com/scl/fi/x/a.jpg?rlkey=k']);

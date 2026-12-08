@@ -223,7 +223,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
       const sec = Math.round(m.audio.sec);
       body = '<div class="voice"><button type="button" class="play" data-i="' + (sounds.length - 1) + '" aria-label="' + esc(m.audio.kind) + 'を再生">' +
         '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>' +
-        '<span class="wave"></span><span class="dur">0:' + String(sec).padStart(2, '0') + '</span></div>' +
+        '<span class="wave"></span><span class="dur">' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + '</span></div>' +
         '<div class="cap">' + (m.audio.kind === '効果音' ? '効果音：' : '字幕：') + esc(m.text) + (m.audio.url ? '' : (m.audio.kind === '効果音' ? '（仮の音）' : '（読み上げ）')) + '</div>';
     }
     const src = m.img ? (m.img.url ? Engine.directUrl(m.img.url) : (m.img.name ? 'images/' + m.img.name : '')) : '';

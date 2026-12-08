@@ -19,17 +19,22 @@ function play(inputs, now = NOON) {
 }
 const all = r => r.messages.map(m => m.text).join('\n');
 
+// 最初はオープニング（約100秒の音声）。ボタンで本編へ
 let r = play(['follow']);
+assert.strictEqual(r.state.scene, 'intro');
+assert.deepStrictEqual(r.quickReplies, ['物語をはじめる']);
+assert.ok(r.messages.some(m => m.audio && m.audio.id === 'OP01'));
+r = play(['follow', '物語をはじめる']);
 assert.strictEqual(r.state.scene, 'start');
 assert.deepStrictEqual(r.quickReplies, ['ATCにいる']);
 
 // 名前を覚えて呼ぶ
-r = play(['follow', 'ATCにいる', '2027年（令和9年）', 'ハル']);
+r = play(['follow', '物語をはじめる', 'ATCにいる', '2027年（令和9年）', 'ハル']);
 assert.strictEqual(r.state.vars['名前'], 'ハル');
 assert.match(r.messages[0].text, /^ハル、だね。/);
 assert.strictEqual(r.messages[0].speaker, 'カオル（1997）');
 
-const P = ['follow', 'ATCにいる', '2027年（令和9年）', 'ハル'];
+const P = ['follow', '物語をはじめる', 'ATCにいる', '2027年（令和9年）', 'ハル'];
 // 惜しい誤答には専用の返事
 r = play([...P, 'いしてる']);
 assert.match(all(r), /惜しい/);
@@ -87,7 +92,7 @@ assert.match(d.messages.at(-2).text, /ハルさんの声も、二人で聞きま
 // 音声：ファイル未設定でも字幕つきで流れる
 assert.deepStrictEqual(d.messages.at(-1).audio, { kind: '音声', sec: 15, url: '', id: 'V02' });
 assert.match(d.messages.at(-1).text, /ありがとう/);
-assert.strictEqual(Engine.handle(scn, null, { type: 'follow' }, NOON).messages[0].audio.kind, '効果音');
+assert.strictEqual(Engine.handle(scn, Engine.handle(scn, null, { type: 'follow' }, NOON).state, { type: 'text', text: '物語をはじめる' }, NOON).messages[0].audio.kind, '効果音');
 assert.strictEqual(d.state.pending, null);
 
 // ルートB
@@ -108,7 +113,7 @@ r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'VOICE:3
 assert.deepStrictEqual(r.quickReplies, ['はじめから']);
 assert.ok(['……（電波が届かないみたい）', 'この番号は、現在使われておりません。', '0840', '……'].includes(r.messages[0].text));
 r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'VOICE:3000', 'うん、待ってる', 'はじめから']);
-assert.strictEqual(r.state.scene, 'start');
+assert.strictEqual(r.state.scene, 'intro');
 assert.deepStrictEqual(r.state.vars, {});
 
 // Dropbox の共有リンクを直接読み込めるURLに変える
