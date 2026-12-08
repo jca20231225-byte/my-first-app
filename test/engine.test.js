@@ -49,18 +49,18 @@ r = play([...P, 'あいしてる', 'どんな晩？']);
 assert.strictEqual(r.state.scene, 'kaiso1');
 assert.ok(r.messages.some(m => m.audio && m.audio.id === 'R01'), '回想はラジオドラマの音声で流れる');
 assert.ok(r.messages.length <= 5);
-['kaiso1', 'kaiso2', 'kaiso3'].forEach((id, i) => assert.ok(scn.scenes[id].bubbles.some(b => b.audio && b.audio.id === 'R0' + (i + 1)), id));
+['kaiso1', 'kaiso2', 'kaiso3', 'kaiso4'].forEach((id, i) => assert.ok(scn.scenes[id].bubbles.some(b => b.audio && b.audio.id === 'R0' + (i + 1)), id));
 const Q = [...P, 'アイシテル', 'どんな晩？', 'うん', '１００', '聞かせて', 'うん', 'いかないで', '思い出してみて', 'うん', 'ベンチに着いた'];
 r = play([...Q, 'なたみけろ']);
 assert.match(all(r), /意味がわからない/);
-r = play([...Q, 'ユウヒマデ', 'ケッコンシヨウ']);
+r = play([...Q, 'ユウヒマデ', 'バレンタインの日？', 'うん', 'ケッコンシヨウ']);
 assert.strictEqual(r.state.scene, 'q6');
 assert.match(all(r), /まだ明るい/);
 assert.deepStrictEqual(r.quickReplies, ['「一緒に行く」と伝える', '「ここで待つ」と伝える']);
-r = play([...Q, 'ゆうひまで', 'けつこんしょう'], NIGHT);
+r = play([...Q, 'ゆうひまで', 'バレンタインの日？', 'うん', 'けつこんしょう'], NIGHT);
 assert.match(all(r), /もう暗い/);
 
-const toChoice = [...Q, '夕日まで', '結婚しよう'];
+const toChoice = [...Q, '夕日まで', 'バレンタインの日？', 'うん', '結婚しよう'];
 // ルートA
 r = play([...toChoice, '「一緒に行く」と伝える', '14106']);
 assert.match(all(r), /逆だよ/);
@@ -96,7 +96,7 @@ let d = Engine.due(scn, r.state, Date.UTC(2027, 8, 1, 9, 5));
 assert.strictEqual(d.messages[0].speaker, 'アキラとカオル');
 assert.match(d.messages.at(-2).text, /ハルさんの声も、二人で聞きました/);
 // 音声：ファイル未設定でも字幕つきで流れる
-assert.deepStrictEqual(d.messages.at(-1).audio, { kind: '音声', sec: 49, url: '', id: 'E01' });
+assert.deepStrictEqual(d.messages.at(-1).audio, { kind: '音声', sec: 76, url: '', id: 'E01' });
 assert.match(d.messages.at(-1).text, /ありがとう/);
 assert.strictEqual(Engine.handle(scn, Engine.handle(scn, null, { type: 'follow' }, NOON).state, { type: 'text', text: '物語をはじめる' }, NOON).messages[0].audio.kind, '効果音');
 assert.strictEqual(d.state.pending, null);
