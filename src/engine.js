@@ -290,6 +290,19 @@ var Engine = (function () {
     return problems;
   }
 
+  // Dropbox の共有リンクを、LINE が直接読み込めるURLに変える
+  //   https://www.dropbox.com/scl/fi/xxx/a.m4a?rlkey=yyy&dl=0
+  //   → https://dl.dropboxusercontent.com/scl/fi/xxx/a.m4a?rlkey=yyy
+  function directUrl(u) {
+    u = str(u);
+    var m = u.match(/^https:\/\/(?:www\.)?dropbox\.com(\/[^?#]*)(\?[^#]*)?/);
+    if (!m) return u;
+    var q = (m[2] || '').replace(/^\?/, '').split('&').filter(function (p) {
+      return p && !/^(dl|raw)=/.test(p);
+    });
+    return 'https://dl.dropboxusercontent.com' + m[1] + (q.length ? '?' + q.join('&') : '');
+  }
+
   // まだファイルが用意されていない音声の一覧
   function missingAudio(scn) {
     var list = [];
@@ -305,7 +318,7 @@ var Engine = (function () {
   }
 
   return {
-    parseScenario: parseScenario, handle: handle, due: due, check: check, missingAudio: missingAudio,
+    parseScenario: parseScenario, handle: handle, due: due, check: check, missingAudio: missingAudio, directUrl: directUrl,
     normalize: normalize, isNight: isNight, DEFAULT_SETTINGS: DEFAULT_SETTINGS, SCENE_COLUMNS: SCENE_COLUMNS
   };
 })();

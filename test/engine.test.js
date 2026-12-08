@@ -96,4 +96,9 @@ r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'うん�
 assert.strictEqual(r.state.scene, 'start');
 assert.deepStrictEqual(r.state.vars, {});
 
+// Dropbox の共有リンクを直接読み込めるURLに変える
+assert.strictEqual(Engine.directUrl('https://www.dropbox.com/scl/fi/abc123/V01.m4a?rlkey=k9&dl=0'), 'https://dl.dropboxusercontent.com/scl/fi/abc123/V01.m4a?rlkey=k9');
+assert.strictEqual(Engine.directUrl('https://www.dropbox.com/s/abc/icon.png?dl=0'), 'https://dl.dropboxusercontent.com/s/abc/icon.png');
+assert.strictEqual(Engine.directUrl('https://example.com/a.m4a'), 'https://example.com/a.m4a');
+
 console.log('すべてのテストに合格しました');

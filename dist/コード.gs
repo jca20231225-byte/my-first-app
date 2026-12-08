@@ -292,6 +292,19 @@ var Engine = (function () {
     return problems;
   }
 
+  // Dropbox の共有リンクを、LINE が直接読み込めるURLに変える
+  //   https://www.dropbox.com/scl/fi/xxx/a.m4a?rlkey=yyy&dl=0
+  //   → https://dl.dropboxusercontent.com/scl/fi/xxx/a.m4a?rlkey=yyy
+  function directUrl(u) {
+    u = str(u);
+    var m = u.match(/^https:\/\/(?:www\.)?dropbox\.com(\/[^?#]*)(\?[^#]*)?/);
+    if (!m) return u;
+    var q = (m[2] || '').replace(/^\?/, '').split('&').filter(function (p) {
+      return p && !/^(dl|raw)=/.test(p);
+    });
+    return 'https://dl.dropboxusercontent.com' + m[1] + (q.length ? '?' + q.join('&') : '');
+  }
+
   // まだファイルが用意されていない音声の一覧
   function missingAudio(scn) {
     var list = [];
@@ -307,7 +320,7 @@ var Engine = (function () {
   }
 
   return {
-    parseScenario: parseScenario, handle: handle, due: due, check: check, missingAudio: missingAudio,
+    parseScenario: parseScenario, handle: handle, due: due, check: check, missingAudio: missingAudio, directUrl: directUrl,
     normalize: normalize, isNight: isNight, DEFAULT_SETTINGS: DEFAULT_SETTINGS, SCENE_COLUMNS: SCENE_COLUMNS
   };
 })();
@@ -721,14 +734,14 @@ function savePlayer_(userId, row, state) {
 function toLine_(scn, msgs, quick) {
   var out = msgs.map(function (m) {
     var msg;
-    if (m.image) msg = { type: 'image', originalContentUrl: m.image, previewImageUrl: m.image };
-    else if (m.audio && /^https:\/\//.test(m.audio.url)) msg = { type: 'audio', originalContentUrl: m.audio.url, duration: Math.round(m.audio.sec * 1000) };
+    if (m.image) msg = { type: 'image', originalContentUrl: Engine.directUrl(m.image), previewImageUrl: Engine.directUrl(m.image) };
+    else if (m.audio && /^https:\/\//.test(m.audio.url)) msg = { type: 'audio', originalContentUrl: Engine.directUrl(m.audio.url), duration: Math.round(m.audio.sec * 1000) };
     else if (m.audio) msg = { type: 'text', text: (m.audio.kind === '音声' ? '（ボイスメッセージ）\n' : '（') + m.text + (m.audio.kind === '音声' ? '' : '）') };
     else msg = { type: 'text', text: String(m.text).slice(0, 5000) };
     if (m.speaker) {
       var c = scn.characters[m.speaker];
       msg.sender = { name: m.speaker.slice(0, 20) };
-      if (c && /^https:\/\//.test(c.icon)) msg.sender.iconUrl = c.icon;
+      if (c && /^https:\/\//.test(c.icon)) msg.sender.iconUrl = Engine.directUrl(c.icon);
     }
     return msg;
   });
