@@ -194,7 +194,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   const ACCOUNT = '南港ラブストーリー';
   const COLORS = {'？？？':'#5b6b78','カオル（1997）':'#d9707a','アキラとカオル':'#3f7f8f','カオル':'#b8606a'};
   const NARRATOR = '2027年 南港';
-  const ICONS = {'？？？':'icon_unknown.png','カオル（1997）':'icon_kaoru1997.png','2027年 南港':'icon_nanko2027.png','アキラとカオル':'icon_akira_kaoru.png','カオル':'icon_kaoru2027.png','南港ラブストーリー':'icon_brand.png'};
+  const ICONS = {'？？？':'icon_unknown.png','カオル（1997）':'icon_kaoru1997.png','2027年 南港':'icon_nanko2027.png','アキラとカオル':'icon_akira_kaoru.png','カオル':'icon_kaoru2027.png','南港ラブストーリー':'icon_brand.png','アキラ（回想）':'icon_akira_memory.png','カオル（回想）':'icon_kaoru_memory.png'};
   const iconOf = name => { const c = scn.characters[name]; return (c && /^https:/.test(c.icon)) ? Engine.directUrl(c.icon) : (ICONS[name] ? 'images/' + ICONS[name] : ''); };
   const $ = id => document.getElementById(id);
   const log = $('log'), quick = $('quick');

@@ -44,7 +44,13 @@ r = play([...P, 'ヒント']);
 assert.match(all(r), /英語/);
 
 // 6問：表記ゆれ（カタカナ・全角・小さい字）
-const Q = [...P, 'アイシテル', '１００', 'いかないで', 'ベンチに着いた'];
+// 回想シーン：問題の合間に、アキラとカオルの思い出のトークが入る
+r = play([...P, 'あいしてる', 'どんな晩？']);
+assert.strictEqual(r.state.scene, 'kaiso1');
+assert.ok(r.messages.some(m => m.speaker === 'アキラ（回想）') && r.messages.some(m => m.speaker === 'カオル（回想）'));
+assert.ok(r.messages.length <= 5);
+['kaiso1', 'kaiso2', 'kaiso3'].forEach(id => assert.ok(!scn.scenes[id].bubbles.some(b => b.audio), id + ' のアキラは声を出さない'));
+const Q = [...P, 'アイシテル', 'どんな晩？', 'うん', '１００', '聞かせて', 'うん', 'いかないで', '思い出してみて', 'うん', 'ベンチに着いた'];
 r = play([...Q, 'なたみけろ']);
 assert.match(all(r), /意味がわからない/);
 r = play([...Q, 'ユウヒマデ', 'ケッコンシヨウ']);
