@@ -19,7 +19,7 @@ function play(inputs, now = NOON) {
 }
 const all = r => r.messages.map(m => m.text).join('\n');
 
-// 最初はオープニング（約2分の音声）。ボタンで本編へ
+// 最初はオープニング（約2分半の音声）。ボタンで本編へ
 let r = play(['follow']);
 assert.strictEqual(r.state.scene, 'intro');
 assert.deepStrictEqual(r.quickReplies, ['物語をはじめる']);
