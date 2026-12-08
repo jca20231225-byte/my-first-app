@@ -133,6 +133,19 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
         <button class="act hot" id="nextday" type="button" disabled>翌日の夕方へ進む</button>
         <p style="margin-top:6px" id="nextnote">エンディングを迎えると、翌日の夕方に最後のメッセージが届きます。</p>
       </div>
+      <div>
+        <h3>カオルの声</h3>
+        <div class="seg" id="kvoice">
+          <button type="button" data-v="K1" aria-pressed="true">候補1</button>
+          <button type="button" data-v="K2" aria-pressed="false">候補2</button>
+        </div>
+        <h3 style="margin-top:12px">アキラの声</h3>
+        <div class="seg" id="avoice">
+          <button type="button" data-v="A1" aria-pressed="true">候補1</button>
+          <button type="button" data-v="A2" aria-pressed="false">候補2</button>
+        </div>
+        <p style="margin-top:6px">声は音声合成の仮の声です。本番は役者の声に差し替えられます。</p>
+      </div>
       <button class="act" id="restart" type="button">はじめから遊ぶ</button>
       <div class="state" id="state"></div>
     </aside>
@@ -145,7 +158,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
     <div><h2>本番のLINEとの違い</h2><p>本番では、プレイヤーがLINE公式アカウントを友だち追加すると物語が始まります。翌日のメッセージは実際に次の日の朝に届きます。</p></div>
     <div><h2>物語を書き換えるには</h2><p>本番ではGoogleスプレッドシートの表を書き換えるだけです。この試作版は、最初に用意した試作シナリオで動いています。</p></div>
   </div>
-  <p class="note">試作版です。登場人物・出来事はすべて架空のもので、施設内の場所は仮の設定です。</p>
+  <p class="note">試作版です。登場人物・出来事はすべて架空のもので、施設内の場所は仮の設定です。<br>仮の声：VOICEVOX:冥鳴ひまり、VOICEVOX:九州そら、VOICEVOX:青山龍星、VOICEVOX:玄野武宏</p>
 </section>
 
 <script>/*
@@ -567,12 +580,12 @@ var SAMPLE_SCENARIO = {
 
     // ── 第6問の前　選択：返事 ──
     ['q6', 'カオル（1997）',
-      '［音声 7秒］\n……「うよしんこつけ」。……けっこん、しよう。……アキラ……。\n\n' +
+      '［音声 10秒］\n……「うよしんこつけ」。……けっこん、しよう。……アキラ……。\n\n' +
       'うち、別れの合図やと思てた。\nアキラ、公衆電話から、ずっと……。\n\n' +
       'ピッチは圏外やし、テレカはもう0度数。\n電話、どこからもかけられへん。走っても、船に間に合うかわからへん。\n\n' +
       '【2027年 南港】あなたのいる南港は、まだ明るい。\n30年前の8月31日、この時刻。空はもう、赤かった。\n\n' +
       '{名前}のLINE、アキラのベルにつなげられると思う。数字しか出えへんけど。\n……なんて返事したらええと思う？',
-      '［音声 7秒］\n……「うよしんこつけ」。……けっこん、しよう。……アキラ……。\n\n' +
+      '［音声 10秒］\n……「うよしんこつけ」。……けっこん、しよう。……アキラ……。\n\n' +
       'うち、別れの合図やと思てた。\nアキラ、公衆電話から、ずっと……。\n\n' +
       'ピッチは圏外やし、テレカはもう0度数。\n電話、どこからもかけられへん。走っても、船に間に合うかわからへん。\n\n' +
       '【2027年 南港】あなたの見ている海は、もう暗い。\n30年前の8月31日、この時刻。空はまだ、赤かった。\n\n' +
@@ -640,7 +653,7 @@ var SAMPLE_SCENARIO = {
       '{名前}さん。昨日は、ありがとう。カオルです。\n\n' +
       'あれから30年。毎年8月31日は、デッキのベンチで夕日を見ています。\n\n' +
       '今朝、ポストに絵はがきが届いていました。\n島の海の写真に、数字だけ。\n「14106」\n\n' +
-      '［音声 8秒］\n……もうちょっとだけ、待ってみるわ。\nあなたも、元気でね。',
+      '［音声 6秒］\n……もうちょっとだけ、待ってみるわ。\nあなたも、元気でね。',
       'カオル'],
 
     ['end_b_fin_no', 'カオル（1997）',
@@ -713,7 +726,7 @@ if (typeof module !== 'undefined') module.exports = SAMPLE_SCENARIO;
       body = '<div class="voice"><button type="button" class="play" data-i="' + (sounds.length - 1) + '" aria-label="' + esc(m.audio.kind) + 'を再生">' +
         '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>' +
         '<span class="wave"></span><span class="dur">0:' + String(sec).padStart(2, '0') + '</span></div>' +
-        '<div class="cap">' + (m.audio.kind === '効果音' ? '効果音：' : '字幕：') + esc(m.text) + (m.audio.url ? '' : '（仮の音）') + '</div>';
+        '<div class="cap">' + (m.audio.kind === '効果音' ? '効果音：' : '字幕：') + esc(m.text) + (m.audio.url ? '' : (m.audio.kind === '効果音' ? '（仮の音）' : '（仮の声）')) + '</div>';
     }
     if (name === NARRATOR) { el.className = 'narr'; el.innerHTML = body; return el; }
     el.className = 'msg';
@@ -802,7 +815,25 @@ if (typeof module !== 'undefined') module.exports = SAMPLE_SCENARIO;
         if (/ポケベル/.test(m.text)) tones(ctx, ctx.currentTime + 0.05); else waves(ctx, ctx.currentTime + 0.05, Math.min(m.audio.sec, 10));
       } catch (err) { box.classList.remove('playing'); }
     };
-    if (m.audio.url) new Audio(m.audio.url).play().catch(fallback); else fallback();
+    const local = localVoice(m);
+    const src = m.audio.url || local;
+    if (src) new Audio(src).play().catch(fallback); else fallback();
+  }
+  // 仮の声のファイル（このページと一緒に置いてある）
+  const pick = { k: 'K1', a: 'A1' };
+  function localVoice(m) {
+    if (m.audio.kind !== '音声') return '';
+    if (/うよしんこつけ/.test(m.text)) return 'voice/V01_' + pick.k + '.mp3';
+    if (/知らん番号から届いた/.test(m.text)) return 'voice/V02_' + pick.k + '_' + pick.a + '.mp3';
+    if (/もうちょっとだけ/.test(m.text)) return 'voice/V03_' + pick.k + '.mp3';
+    return '';
+  }
+  for (const [id, key] of [['kvoice', 'k'], ['avoice', 'a']]) {
+    $(id).addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      pick[key] = b.dataset.v;
+      for (const x of $(id).children) x.setAttribute('aria-pressed', x === b);
+    });
   }
   log.addEventListener('click', e => { const b = e.target.closest('.play'); if (b) play(sounds[+b.dataset.i], b); });
   $('restart').addEventListener('click', restart);
