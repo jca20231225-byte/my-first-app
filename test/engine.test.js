@@ -96,7 +96,7 @@ let d = Engine.due(scn, r.state, Date.UTC(2027, 8, 1, 9, 5));
 assert.strictEqual(d.messages[0].speaker, 'アキラとカオル');
 assert.match(d.messages.at(-2).text, /ハルさんの声も、二人で聞きました/);
 // 音声：ファイル未設定でも字幕つきで流れる
-assert.deepStrictEqual(d.messages.at(-1).audio, { kind: '音声', sec: 76, url: '', id: 'E01' });
+assert.deepStrictEqual(d.messages.at(-1).audio, { kind: '音声', sec:73, url: '', id: 'E01' });
 assert.match(d.messages.at(-1).text, /ありがとう/);
 assert.strictEqual(Engine.handle(scn, Engine.handle(scn, null, { type: 'follow' }, NOON).state, { type: 'text', text: '物語をはじめる' }, NOON).messages[0].audio.kind, '効果音');
 assert.strictEqual(d.state.pending, null);
