@@ -166,12 +166,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
         <p style="margin-top:6px" id="nextnote">エンディングを迎えると、翌日の夕方に最後のメッセージが届きます。</p>
       </div>
       <div>
-        <h3>アキラの声</h3>
-        <div class="seg" id="avoice">
-          <button type="button" data-v="A1" aria-pressed="true">候補1</button>
-          <button type="button" data-v="A2" aria-pressed="false">候補2</button>
-        </div>
-        <p style="margin-top:6px">声は ElevenLabs のAIの声です。カオルは Seika、語りは Ren。アキラは候補1＝Yashiro、候補2＝Sota（翌日のメッセージで聞けます）。吹き出しの▶で再生します。</p>
+        <h3>声</h3>
+        <p style="margin-top:6px">声は ElevenLabs のAIの声です。カオルは Seika、アキラは Yashiro、語りは Ren。吹き出しの▶で再生します。</p>
       </div>
       <button class="act" id="restart" type="button">はじめから遊ぶ</button>
       <div class="state" id="state"></div>
@@ -903,20 +899,10 @@ if (typeof module !== 'undefined') module.exports = SAMPLE_SCENARIO;
     const src = m.audio.url || local;
     if (src) new Audio(src).play().catch(fallback); else fallback();
   }
-  // 声のファイル（このページと一緒に置いてある）。V02 だけアキラの候補を選べる
-  const pick = { a: 'A1' };
+  // 声のファイル（このページと一緒に置いてある）
   function localVoice(m) {
     const id = m.audio.kind === '音声' && m.audio.id;
-    if (!id) return '';
-    if (id === 'V02') return 'voice/V02_' + pick.a + '.mp3';
-    return 'voice/' + id + '.mp3';
-  }
-  for (const [id, key] of [['avoice', 'a']]) {
-    $(id).addEventListener('click', e => {
-      const b = e.target.closest('button'); if (!b) return;
-      pick[key] = b.dataset.v;
-      for (const x of $(id).children) x.setAttribute('aria-pressed', x === b);
-    });
+    return id ? 'voice/' + id + '.mp3' : '';
   }
   log.addEventListener('click', e => { const b = e.target.closest('.play'); if (b) play(sounds[+b.dataset.i], b); });
   log.addEventListener('click', e => {
