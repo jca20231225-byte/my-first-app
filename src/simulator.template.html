@@ -2,7 +2,8 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123a4a">
 <title>南港ラブストーリー 試作版</title>
 <meta name="claude:search" content="LINEで遊ぶ物語型の謎解きゲームを、ブラウザで試せる試作版です。スマートフォンのトーク画面の形で、謎の人物からのメッセージに答えを送りながら物語を進めます。夕暮れの港を描いた背景の上に、チャット画面と、時間帯の切り替えや翌日メッセージの確認ボタンが並びます。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -83,6 +84,23 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
 .how p{margin:0;color:var(--sub)}
 .note{font-size:13px;color:var(--sub);max-width:1240px;margin:20px auto 0}
 @media(max-width:780px){.wrap{grid-template-columns:minmax(0,420px)}.screen{height:70vh}}
+.menu{display:none;margin-left:8px;min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:14px;align-items:center;text-decoration:none}
+/* スマホ：トーク画面を画面いっぱいに。設定は下にスクロール */
+@media(max-width:600px){
+  .top{display:none}
+  .stage{padding:0;background:var(--chat)}
+  .stage>svg.scene{display:none}
+  .wrap{display:block}
+  .phone{padding:0;border-radius:0;box-shadow:none;background:none}
+  .screen{border-radius:0;height:100vh;height:100dvh;min-height:0}
+  .bar{padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top))}
+  .bar small{margin-left:auto}
+  .menu{display:inline-flex}
+  .log{padding:12px 10px}
+  .msg{max-width:94%}
+  form{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .panel{border-radius:0;box-shadow:none;border-top:1px solid var(--line)}
+}
 @media(prefers-reduced-motion:reduce){.log{scroll-behavior:auto}}
 </style>
 </head>
@@ -92,7 +110,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   <p>― あなたが迷い込んだのは、誰かの忘れられない恋だった。</p>
 </header>
 
-<section class="stage">
+<section class="stage" id="talk">
   <svg class="scene" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
       <radialGradient id="sun"><stop offset="0" stop-color="#fff1c9"/><stop offset=".5" stop-color="#ffc98a"/><stop offset="1" stop-color="#ffc98a" stop-opacity="0"/></radialGradient>
@@ -120,7 +138,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   <div class="wrap">
     <div class="phone">
       <div class="screen">
-        <div class="bar"><span id="title">？？？</span><small id="clock"></small></div>
+        <div class="bar"><span id="title">？？？</span><small id="clock"></small><a class="menu" href="#panel">設定</a></div>
         <div class="log" id="log" aria-live="polite"></div>
         <div class="quick" id="quick"></div>
         <form id="form">
@@ -131,7 +149,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
       </div>
     </div>
 
-    <aside class="panel">
+    <aside class="panel" id="panel">
+      <a class="menu" href="#talk" style="justify-self:start;margin:0">↑ トークに戻る</a>
       <div>
         <h3>時間帯</h3>
         <div class="seg" id="time">
