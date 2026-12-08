@@ -46,6 +46,9 @@ const say = t => post({ type: 'message', message: { type: 'text', text: t } });
 
 post({ type: 'follow' });
 let last = sent.at(-1).body.messages;
+// 音声ファイルが未設定なら字幕のテキストで送る
+assert.strictEqual(last[0].type, 'text');
+assert.match(last[0].text, /^（ポケベルの受信音/);
 assert.strictEqual(last[0].sender.name, '？？？');
 assert.strictEqual(last.at(-1).quickReply.items[0].action.text, 'ATCにいる');
 ['ATCにいる', '2027年（令和9年）', 'ハル', 'あいしてる', '100', 'いかないで', 'ベンチに着いた', 'ゆうひまで', 'けっこんしよう', '「一緒に行く」と伝える', '60141', 'うん、待ってる'].forEach(say);

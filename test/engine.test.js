@@ -69,7 +69,11 @@ assert.strictEqual(r.state.scene, 'end_a_fin');
 assert.strictEqual(Engine.due(scn, r.state, Date.UTC(2027, 8, 1, 8)), null);
 let d = Engine.due(scn, r.state, Date.UTC(2027, 8, 1, 9, 5));
 assert.strictEqual(d.messages[0].speaker, 'アキラとカオル');
-assert.match(d.messages.at(-1).text, /ハルさん/);
+assert.match(d.messages.at(-2).text, /ハルさん/);
+// 音声：ファイル未設定でも字幕つきで流れる
+assert.deepStrictEqual(d.messages.at(-1).audio, { kind: '音声', sec: 14, url: '' });
+assert.match(d.messages.at(-1).text, /ありがとう/);
+assert.strictEqual(Engine.handle(scn, null, { type: 'follow' }, NOON).messages[0].audio.kind, '効果音');
 assert.strictEqual(d.state.pending, null);
 
 // ルートB

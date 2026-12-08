@@ -50,8 +50,13 @@ var Engine = (function () {
       var speaker = defaultSpeaker;
       var m = b.match(/^【([^】]+)】\s*/);
       if (m) { speaker = m[1].trim(); b = b.slice(m[0].length); }
+      // ［音声 9秒］URL（2行目からは字幕）／［効果音 2秒］URL
+      var a = b.match(/^［(音声|効果音)\s*(\d+(?:\.\d+)?)\s*秒］[ \t　]*(https?:\/\/\S+)?\s*/);
+      if (a) {
+        return { speaker: speaker, text: b.slice(a[0].length), audio: { kind: a[1], sec: Number(a[2]), url: a[3] || '' } };
+      }
       return { speaker: speaker, text: b };
-    }).filter(function (b) { return b.text; });
+    }).filter(function (b) { return b.text || b.audio; });
   }
 
   function splitList(s) {
@@ -152,6 +157,11 @@ var Engine = (function () {
     return String(text).replace(/\{([^{}]+)\}/g, function (m, k) { return vars[k] || 'あなた'; });
   }
   function say(state, speaker, text) { return { speaker: speaker, text: fill(text, state) }; }
+  function sayBubble(state, b) {
+    var m = say(state, b.speaker, b.text);
+    if (b.audio) m.audio = b.audio;
+    return m;
+  }
 
   function quickFor(scene) {
     if (!scene) return [];
@@ -169,7 +179,7 @@ var Engine = (function () {
     state.scene = id;
     var bubbles = scene.nightBubbles.length && isNight(scn, now) ? scene.nightBubbles : scene.bubbles;
     if (scene.image) out.push({ speaker: scene.speaker, image: scene.image });
-    bubbles.forEach(function (b) { out.push(say(state, b.speaker, b.text)); });
+    bubbles.forEach(function (b) { out.push(sayBubble(state, b)); });
     if (scene.wait === '終わり') {
       state.finished = true;
       if (scene.nextDay.length) state.pending = { at: nextDayAt(scn, now), scene: id };
@@ -246,7 +256,7 @@ var Engine = (function () {
     var scene = scn.scenes[state.pending.scene];
     state = JSON.parse(JSON.stringify(state));
     state.pending = null;
-    var msgs = scene ? scene.nextDay.map(function (b) { return say(state, b.speaker, b.text); }) : [];
+    var msgs = scene ? scene.nextDay.map(function (b) { return sayBubble(state, b); }) : [];
     return { state: state, messages: pack(msgs) };
   }
 
@@ -280,8 +290,22 @@ var Engine = (function () {
     return problems;
   }
 
+  // まだファイルが用意されていない音声の一覧
+  function missingAudio(scn) {
+    var list = [];
+    scn.order.forEach(function (id) {
+      var s = scn.scenes[id];
+      [s.bubbles, s.nightBubbles, s.nextDay].forEach(function (bs) {
+        bs.forEach(function (b) {
+          if (b.audio && !b.audio.url) list.push('「' + id + '」の' + b.audio.kind + '（' + b.audio.sec + '秒）：' + (b.text.split('\n')[0] || ''));
+        });
+      });
+    });
+    return list.filter(function (x, i) { return list.indexOf(x) === i; });
+  }
+
   return {
-    parseScenario: parseScenario, handle: handle, due: due, check: check,
+    parseScenario: parseScenario, handle: handle, due: due, check: check, missingAudio: missingAudio,
     normalize: normalize, isNight: isNight, DEFAULT_SETTINGS: DEFAULT_SETTINGS, SCENE_COLUMNS: SCENE_COLUMNS
   };
 })();

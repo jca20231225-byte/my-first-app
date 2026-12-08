@@ -52,8 +52,13 @@ var Engine = (function () {
       var speaker = defaultSpeaker;
       var m = b.match(/^【([^】]+)】\s*/);
       if (m) { speaker = m[1].trim(); b = b.slice(m[0].length); }
+      // ［音声 9秒］URL（2行目からは字幕）／［効果音 2秒］URL
+      var a = b.match(/^［(音声|効果音)\s*(\d+(?:\.\d+)?)\s*秒］[ \t　]*(https?:\/\/\S+)?\s*/);
+      if (a) {
+        return { speaker: speaker, text: b.slice(a[0].length), audio: { kind: a[1], sec: Number(a[2]), url: a[3] || '' } };
+      }
       return { speaker: speaker, text: b };
-    }).filter(function (b) { return b.text; });
+    }).filter(function (b) { return b.text || b.audio; });
   }
 
   function splitList(s) {
@@ -154,6 +159,11 @@ var Engine = (function () {
     return String(text).replace(/\{([^{}]+)\}/g, function (m, k) { return vars[k] || 'あなた'; });
   }
   function say(state, speaker, text) { return { speaker: speaker, text: fill(text, state) }; }
+  function sayBubble(state, b) {
+    var m = say(state, b.speaker, b.text);
+    if (b.audio) m.audio = b.audio;
+    return m;
+  }
 
   function quickFor(scene) {
     if (!scene) return [];
@@ -171,7 +181,7 @@ var Engine = (function () {
     state.scene = id;
     var bubbles = scene.nightBubbles.length && isNight(scn, now) ? scene.nightBubbles : scene.bubbles;
     if (scene.image) out.push({ speaker: scene.speaker, image: scene.image });
-    bubbles.forEach(function (b) { out.push(say(state, b.speaker, b.text)); });
+    bubbles.forEach(function (b) { out.push(sayBubble(state, b)); });
     if (scene.wait === '終わり') {
       state.finished = true;
       if (scene.nextDay.length) state.pending = { at: nextDayAt(scn, now), scene: id };
@@ -248,7 +258,7 @@ var Engine = (function () {
     var scene = scn.scenes[state.pending.scene];
     state = JSON.parse(JSON.stringify(state));
     state.pending = null;
-    var msgs = scene ? scene.nextDay.map(function (b) { return say(state, b.speaker, b.text); }) : [];
+    var msgs = scene ? scene.nextDay.map(function (b) { return sayBubble(state, b); }) : [];
     return { state: state, messages: pack(msgs) };
   }
 
@@ -282,8 +292,22 @@ var Engine = (function () {
     return problems;
   }
 
+  // まだファイルが用意されていない音声の一覧
+  function missingAudio(scn) {
+    var list = [];
+    scn.order.forEach(function (id) {
+      var s = scn.scenes[id];
+      [s.bubbles, s.nightBubbles, s.nextDay].forEach(function (bs) {
+        bs.forEach(function (b) {
+          if (b.audio && !b.audio.url) list.push('「' + id + '」の' + b.audio.kind + '（' + b.audio.sec + '秒）：' + (b.text.split('\n')[0] || ''));
+        });
+      });
+    });
+    return list.filter(function (x, i) { return list.indexOf(x) === i; });
+  }
+
   return {
-    parseScenario: parseScenario, handle: handle, due: due, check: check,
+    parseScenario: parseScenario, handle: handle, due: due, check: check, missingAudio: missingAudio,
     normalize: normalize, isNight: isNight, DEFAULT_SETTINGS: DEFAULT_SETTINGS, SCENE_COLUMNS: SCENE_COLUMNS
   };
 })();
@@ -307,6 +331,7 @@ var SAMPLE_SCENARIO = {
 
     // ── はじまり ──
     ['start', '？？？',
+      '［効果音 2秒］\nポケベルの受信音（ピピピッ、ピピピッ）\n\n' +
       '0840\n\n' +
       '……あれ。届いてる？\nピッチ、ここ圏外のはずやのに。見たことない画面になってん。\n\n' +
       'なあ、誰？ どこにおるん？',
@@ -382,12 +407,12 @@ var SAMPLE_SCENARIO = {
 
     // ── 第6問の前　選択：返事 ──
     ['q6', 'カオル（1997）',
-      '「うよしんこつけ」……けっこん、しよう。\n\n' +
+      '［音声 7秒］\n……「うよしんこつけ」。……けっこん、しよう。……アキラ……。\n\n' +
       'うち、別れの合図やと思てた。\nアキラ、公衆電話から、ずっと……。\n\n' +
       'ピッチは圏外やし、テレカはもう0度数。\n電話、どこからもかけられへん。走っても、船に間に合うかわからへん。\n\n' +
       '【2027年 南港】あなたのいる南港は、まだ明るい。\n30年前の8月31日、この時刻。空はもう、赤かった。\n\n' +
       '{名前}のLINE、アキラのベルにつなげられると思う。数字しか出えへんけど。\n……なんて返事したらええと思う？',
-      '「うよしんこつけ」……けっこん、しよう。\n\n' +
+      '［音声 7秒］\n……「うよしんこつけ」。……けっこん、しよう。……アキラ……。\n\n' +
       'うち、別れの合図やと思てた。\nアキラ、公衆電話から、ずっと……。\n\n' +
       'ピッチは圏外やし、テレカはもう0度数。\n電話、どこからもかけられへん。走っても、船に間に合うかわからへん。\n\n' +
       '【2027年 南港】あなたの見ている海は、もう暗い。\n30年前の8月31日、この時刻。空はまだ、赤かった。\n\n' +
@@ -423,16 +448,19 @@ var SAMPLE_SCENARIO = {
     ['end_a_fin', 'カオル（1997）',
       'ありがとう。ほな、また明日。\n30年後で。\n\n' +
       '【2027年 南港】画面の向こうの夕日が、ちょうど沈んだ。\n\n' +
+      '【2027年 南港】［効果音 10秒］\n波の音\n\n' +
       '【南港ラブストーリー】― END「あの日、南港で。」―',
       '', '', '終わり', '', '', '', '', '',
       'はじめまして。……と書くのも、変な感じがします。\n\n' +
       '30年前の8月31日。知らない番号から「14106」が届いて、二人で夜の船に乗りました。\nあの番号の人に、ずっとお礼が言いたかったんです。……言いたかってん、ほんまに。\n\n' +
-      '昨日、夕日を見に行ったら、なぜかこのトークが残っていて。\n{名前}さん。あれは、あなただったんですね。',
+      '昨日、夕日を見に行ったら、なぜかこのトークが残っていて。\n{名前}さん。あれは、あなただったんですね。\n\n' +
+      '［音声 14秒］\n（カオル）30年前、知らん番号から届いた「14106」。……あれ、あなたやったんやね。\n（アキラ）……ほんまに、ありがとう。',
       'アキラとカオル'],
 
     ['end_a_fin_no', 'カオル（1997）',
       'そっか。……うん、それがええね。\nほな、ここでさよなら。\n\n' +
       '【2027年 南港】画面の向こうの夕日が、ちょうど沈んだ。\n\n' +
+      '【2027年 南港】［効果音 10秒］\n波の音\n\n' +
       '【南港ラブストーリー】― END「あの日、南港で。」―',
       '', '', '終わり', '', '', '', '', '', '', ''],
 
@@ -446,11 +474,13 @@ var SAMPLE_SCENARIO = {
 
     ['end_b_fin', 'カオル（1997）',
       'ありがとう。ほな、また明日。\n30年後で。\n\n' +
+      '【2027年 南港】［効果音 10秒］\n波の音\n\n' +
       '【南港ラブストーリー】― END「まだ、あなたを待っている。」―',
       '', '', '終わり', '', '', '', '', '',
       '{名前}さん。昨日は、ありがとう。カオルです。\n\n' +
       'あれから30年。毎年8月31日は、デッキのベンチで夕日を見ています。\n\n' +
-      '今朝、ポストに絵はがきが届いていました。\n島の海の写真に、数字だけ。\n「14106」\n……もうちょっとだけ、待ってみるわ。',
+      '今朝、ポストに絵はがきが届いていました。\n島の海の写真に、数字だけ。\n「14106」\n\n' +
+      '［音声 8秒］\n……もうちょっとだけ、待ってみるわ。\nあなたも、元気でね。',
       'カオル'],
 
     ['end_b_fin_no', 'カオル（1997）',
@@ -573,11 +603,14 @@ function setToken() {
 }
 
 function checkScenario() {
-  var problems = Engine.check(loadScenario_());
+  var scn = loadScenario_();
+  var problems = Engine.check(scn);
+  var audio = Engine.missingAudio(scn);
+  var body = problems.length ? problems.join('\n') : 'シナリオはこのまま動かせます。';
+  if (audio.length) body += '\n\n【まだURLが入っていない音声（' + audio.length + '件）】\n字幕の文字で代わりに送ります。\n' + audio.join('\n');
   SpreadsheetApp.getUi().alert(
     problems.length ? '見直したほうがよい点（' + problems.length + '件）' : '問題は見つかりませんでした',
-    problems.length ? problems.join('\n') : 'シナリオはこのまま動かせます。',
-    SpreadsheetApp.getUi().ButtonSet.OK);
+    body, SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
 function clearPlayers() {
@@ -687,9 +720,11 @@ function savePlayer_(userId, row, state) {
 // ===== LINE への送信 =====
 function toLine_(scn, msgs, quick) {
   var out = msgs.map(function (m) {
-    var msg = m.image
-      ? { type: 'image', originalContentUrl: m.image, previewImageUrl: m.image }
-      : { type: 'text', text: String(m.text).slice(0, 5000) };
+    var msg;
+    if (m.image) msg = { type: 'image', originalContentUrl: m.image, previewImageUrl: m.image };
+    else if (m.audio && /^https:\/\//.test(m.audio.url)) msg = { type: 'audio', originalContentUrl: m.audio.url, duration: Math.round(m.audio.sec * 1000) };
+    else if (m.audio) msg = { type: 'text', text: (m.audio.kind === '音声' ? '（ボイスメッセージ）\n' : '（') + m.text + (m.audio.kind === '音声' ? '' : '）') };
+    else msg = { type: 'text', text: String(m.text).slice(0, 5000) };
     if (m.speaker) {
       var c = scn.characters[m.speaker];
       msg.sender = { name: m.speaker.slice(0, 20) };

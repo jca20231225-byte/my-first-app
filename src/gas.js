@@ -81,11 +81,14 @@ function setToken() {
 }
 
 function checkScenario() {
-  var problems = Engine.check(loadScenario_());
+  var scn = loadScenario_();
+  var problems = Engine.check(scn);
+  var audio = Engine.missingAudio(scn);
+  var body = problems.length ? problems.join('\n') : 'シナリオはこのまま動かせます。';
+  if (audio.length) body += '\n\n【まだURLが入っていない音声（' + audio.length + '件）】\n字幕の文字で代わりに送ります。\n' + audio.join('\n');
   SpreadsheetApp.getUi().alert(
     problems.length ? '見直したほうがよい点（' + problems.length + '件）' : '問題は見つかりませんでした',
-    problems.length ? problems.join('\n') : 'シナリオはこのまま動かせます。',
-    SpreadsheetApp.getUi().ButtonSet.OK);
+    body, SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
 function clearPlayers() {
@@ -195,9 +198,11 @@ function savePlayer_(userId, row, state) {
 // ===== LINE への送信 =====
 function toLine_(scn, msgs, quick) {
   var out = msgs.map(function (m) {
-    var msg = m.image
-      ? { type: 'image', originalContentUrl: m.image, previewImageUrl: m.image }
-      : { type: 'text', text: String(m.text).slice(0, 5000) };
+    var msg;
+    if (m.image) msg = { type: 'image', originalContentUrl: m.image, previewImageUrl: m.image };
+    else if (m.audio && /^https:\/\//.test(m.audio.url)) msg = { type: 'audio', originalContentUrl: m.audio.url, duration: Math.round(m.audio.sec * 1000) };
+    else if (m.audio) msg = { type: 'text', text: (m.audio.kind === '音声' ? '（ボイスメッセージ）\n' : '（') + m.text + (m.audio.kind === '音声' ? '' : '）') };
+    else msg = { type: 'text', text: String(m.text).slice(0, 5000) };
     if (m.speaker) {
       var c = scn.characters[m.speaker];
       msg.sender = { name: m.speaker.slice(0, 20) };

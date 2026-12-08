@@ -42,6 +42,14 @@ h1{font-size:clamp(30px,5vw,48px)}h2{font-size:22px;margin-bottom:10px}
 .me{align-self:flex-end;max-width:80%}.me .b{background:var(--me);color:#0d2a1a;border-radius:18px 4px 18px 18px}
 .day{align-self:center;font-size:13px;color:var(--sub);background:light-dark(#fff8,#0004);padding:3px 12px;border-radius:99px}
 .typing .b{color:var(--sub);letter-spacing:2px}
+.voice{display:flex;align-items:center;gap:10px;min-width:190px}
+.play{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#06c755;color:#fff;cursor:pointer;display:grid;place-items:center}
+.play svg{width:16px;height:16px}
+.wave{flex:1;height:22px;background:repeating-linear-gradient(90deg,var(--sub) 0 3px,transparent 3px 7px);opacity:.45;-webkit-mask:linear-gradient(90deg,#000 0 100%);border-radius:2px}
+.playing .wave{opacity:1;background:repeating-linear-gradient(90deg,#06c755 0 3px,transparent 3px 7px)}
+.dur{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.cap{font-size:13px;color:var(--sub);margin-top:4px;white-space:pre-wrap;max-width:260px}
+.narr .voice{justify-content:center;min-width:0}
 .quick{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 0}
 .quick button{flex:none;border:1.5px solid #2fae4f;color:light-dark(#1f7a38,#8fe0a4);background:var(--card);border-radius:99px;padding:8px 16px;font:inherit;font-size:15px;min-height:40px;cursor:pointer}
 form{display:flex;gap:8px;padding:10px 12px 14px;background:var(--card)}
@@ -151,6 +159,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   const $ = id => document.getElementById(id);
   const log = $('log'), quick = $('quick');
   let state = null, timeMode = 'now', busy = false, offset = 0;
+  const sounds = [];
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const DAY = 86400000;
@@ -168,10 +177,19 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   function bubble(m) {
     const name = m.speaker || ACCOUNT;
     const el = document.createElement('div');
-    if (name === NARRATOR) { el.className = 'narr'; el.textContent = m.text; return el; }
+    let body = esc(m.text || '（画像）');
+    if (m.audio) {
+      sounds.push(m);
+      const sec = Math.round(m.audio.sec);
+      body = '<div class="voice"><button type="button" class="play" data-i="' + (sounds.length - 1) + '" aria-label="' + esc(m.audio.kind) + 'を再生">' +
+        '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>' +
+        '<span class="wave"></span><span class="dur">0:' + String(sec).padStart(2, '0') + '</span></div>' +
+        '<div class="cap">' + (m.audio.kind === '効果音' ? '効果音：' : '字幕：') + esc(m.text) + (m.audio.url ? '' : '（仮の音）') + '</div>';
+    }
+    if (name === NARRATOR) { el.className = 'narr'; el.innerHTML = body; return el; }
     el.className = 'msg';
     el.innerHTML = '<div class="av" style="background:' + (COLORS[name] || '#ef8b6f') + '">' + esc(name.charAt(0)) + '</div>' +
-      '<div><div class="who">' + esc(name) + '</div><div class="b">' + esc(m.text || '（画像）') + '</div></div>';
+      '<div><div class="who">' + esc(name) + '</div><div class="b">' + body + '</div></div>';
     if (m.speaker && m.speaker !== ACCOUNT) $('title').textContent = m.speaker;
     return el;
   }
@@ -218,6 +236,42 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
 
   $('form').addEventListener('submit', e => { e.preventDefault(); const v = $('text').value.trim(); if (!v || busy) return; $('text').value = ''; send(v); });
   quick.addEventListener('click', e => { const b = e.target.closest('button'); if (b) send(b.textContent); });
+
+  // ===== 音の再生：URLがあればその音声。なければ仮の音（受信音・波は合成、声は読み上げ） =====
+  let ctx = null;
+  function tones(ac, t0) {
+    for (let k = 0; k < 2; k++) for (let j = 0; j < 3; j++) {
+      const o = ac.createOscillator(), g = ac.createGain(), t = t0 + k * 0.7 + j * 0.13;
+      o.type = 'square'; o.frequency.value = 2400; g.gain.setValueAtTime(0.06, t); g.gain.setValueAtTime(0, t + 0.08);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.1);
+    }
+  }
+  function waves(ac, t0, sec) {
+    const len = Math.floor(ac.sampleRate * sec), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = buf; f.type = 'lowpass'; f.frequency.value = 600;
+    g.gain.setValueAtTime(0, t0);
+    for (let t = 0; t < sec; t += 3.2) { g.gain.linearRampToValueAtTime(0.25, t0 + t + 1.4); g.gain.linearRampToValueAtTime(0.04, t0 + t + 3.2); }
+    src.connect(f).connect(g).connect(ac.destination); src.start(t0);
+  }
+  function speak(text) {
+    const u = new SpeechSynthesisUtterance(text.replace(/（[^）]*）/g, '').replace(/[「」]/g, ''));
+    u.lang = 'ja-JP'; u.rate = 0.92; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+  function play(m, btn) {
+    const box = btn.closest('.voice'); box.classList.add('playing');
+    setTimeout(() => box.classList.remove('playing'), m.audio.sec * 1000);
+    const fallback = () => {
+      try {
+        if (m.audio.kind === '音声') return speak(m.text);
+        ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+        if (/ポケベル/.test(m.text)) tones(ctx, ctx.currentTime + 0.05); else waves(ctx, ctx.currentTime + 0.05, Math.min(m.audio.sec, 10));
+      } catch (err) { box.classList.remove('playing'); }
+    };
+    if (m.audio.url) new Audio(m.audio.url).play().catch(fallback); else fallback();
+  }
+  log.addEventListener('click', e => { const b = e.target.closest('.play'); if (b) play(sounds[+b.dataset.i], b); });
   $('restart').addEventListener('click', restart);
   $('time').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
