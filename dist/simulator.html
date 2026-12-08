@@ -773,7 +773,11 @@ if (typeof module !== 'undefined') module.exports = SAMPLE_SCENARIO;
   }
   function speak(text) {
     const u = new SpeechSynthesisUtterance(text.replace(/（[^）]*）/g, '').replace(/[「」]/g, ''));
-    u.lang = 'ja-JP'; u.rate = 0.92; speechSynthesis.cancel(); speechSynthesis.speak(u);
+    // 日本語の声を選ぶ（自然な声の名前を優先）
+    const ja = speechSynthesis.getVoices().filter(v => /^ja/i.test(v.lang));
+    const good = ja.find(v => /Nanami|Keita|Natural|Online|Google|Kyoko|Otoya|O-ren/i.test(v.name)) || ja[0];
+    if (good) u.voice = good;
+    u.lang = 'ja-JP'; u.rate = 0.9; u.pitch = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u);
   }
   function play(m, btn) {
     const box = btn.closest('.voice'); box.classList.add('playing');
