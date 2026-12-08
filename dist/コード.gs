@@ -14,7 +14,7 @@ var Engine = (function () {
     image: '画像URL', wait: '待ち方', answers: '正解', next: '次のシーン', hint: 'ヒント',
     wrong: '不正解のとき', buttons: 'ボタン・選択肢', nextDay: '翌日メッセージ', nextDaySpeaker: '翌日の話し手'
   };
-  var WAITS = ['ボタン', '答え', '選択', '入力', '終わり'];
+  var WAITS = ['ボタン', '答え', '選択', '入力', '声', '終わり'];
 
   var DEFAULT_SETTINGS = {
     '最初のシーン': 'start',
@@ -28,6 +28,7 @@ var Engine = (function () {
     'ボタンを待つとき': '準備ができたら、下のボタンを押してください。',
     '選択を待つとき': '下の選択肢から、ひとつ選んでください。',
     '入力を待つとき': '文字で送ってください。',
+    '声を待つとき': 'ボイスメッセージで送ってください。話すのが難しいときは、文字でも大丈夫です。',
     '物語が終わったあと': 'この物語は、もう終わりました。もう一度はじめから体験するときは「はじめから」と送ってください。'
   };
 
@@ -102,7 +103,7 @@ var Engine = (function () {
         next: r[SCENE_COLUMNS.next],
         hint: r[SCENE_COLUMNS.hint],
         wrong: parseWrong(r[SCENE_COLUMNS.wrong]),
-        variable: wait === '入力' ? (splitList(r[SCENE_COLUMNS.answers])[0] || '名前') : '',
+        variable: wait === '入力' ? (splitList(r[SCENE_COLUMNS.answers])[0] || '名前') : wait === '声' ? (splitList(r[SCENE_COLUMNS.answers])[0] || '声') : '',
         choices: wait === '選択' ? parseChoices(r[SCENE_COLUMNS.buttons]) : [],
         button: wait === 'ボタン' ? (str(r[SCENE_COLUMNS.buttons]).split('\n')[0] || '次へ') : '',
         nextDay: parseBubbles(r[SCENE_COLUMNS.nextDay], r[SCENE_COLUMNS.nextDaySpeaker] || speaker)
@@ -236,6 +237,17 @@ var Engine = (function () {
           state.vars[cur.variable] = text.slice(0, 12);
           scene = enter(scn, state, cur.next, now, out);
         } else { out.push(sys(scn.settings['入力を待つとき'])); scene = cur; }
+      } else if (cur.wait === '声') {
+        // ボイスメッセージを待つ（文字でも進める）。{変数名}＝内容、{変数名の種類}＝「声」か「言葉」
+        if (input.type === 'audio') {
+          state.vars[cur.variable] = '（声 ' + Math.max(1, Math.round((input.duration || 0) / 1000)) + '秒）';
+          state.vars[cur.variable + 'の種類'] = '声';
+          scene = enter(scn, state, cur.next, now, out);
+        } else if (n) {
+          state.vars[cur.variable] = text.slice(0, 200);
+          state.vars[cur.variable + 'の種類'] = '言葉';
+          scene = enter(scn, state, cur.next, now, out);
+        } else { out.push(sys(scn.settings['声を待つとき'])); scene = cur; }
       } else if (cur.wait === '選択') {
         var pick = cur.choices.filter(function (c) { return normalize(c.label) === n; })[0];
         if (pick && n) {
@@ -278,7 +290,7 @@ var Engine = (function () {
           if (b.speaker && !scn.characters[b.speaker]) add(id, '話し手「' + b.speaker + '」が「登場人物」の表にいません');
         });
       });
-      if ((s.wait === 'ボタン' || s.wait === '答え' || s.wait === '入力') && !scn.scenes[s.next]) add(id, '次のシーン「' + s.next + '」が見つかりません');
+      if ((s.wait === 'ボタン' || s.wait === '答え' || s.wait === '入力' || s.wait === '声') && !scn.scenes[s.next]) add(id, '次のシーン「' + s.next + '」が見つかりません');
       if (s.wait === '答え' && !s.answers.length) add(id, '正解が空です');
       if (s.wait === 'ボタン' && s.button.length > 20) add(id, 'ボタンの文字は20文字までです');
       if (s.wait === '選択') {
@@ -454,8 +466,14 @@ var SAMPLE_SCENARIO = {
     ['end_a', 'カオル（1997）',
       'ベル鳴った。アキラからや。\n『14106』\n……同じ数字、返してきよった。\n\n' +
       '今から、桟橋まで走る。\n\n' +
+      '{名前}。最後に、ひとつだけお願い。\n{名前}の声、聞かせてくれへん？\n30年後の人の声、いっぺん聞いてみたいねん。\n\n' +
+      '【南港ラブストーリー】トーク画面のマイクのボタンを押して、カオルに声を送れます。\n（話すのが難しいときは、文字で送っても大丈夫です）',
+      '', '', '声', '声', 'end_a_voice', '', '', '', '', ''],
+
+    ['end_a_voice', 'カオル（1997）',
+      '……届いた。\nほんまに、30年後に{名前}がおるんやね。\nこの{声の種類}、ずっと覚えとく。\n\n' +
       '{名前}。ほんまに、ありがとう。\n\n' +
-      '最後に、ひとつだけ。\n……明日、もう一回だけ、連絡してもええ？',
+      '……明日、もう一回だけ、連絡してもええ？',
       '', '', '選択', '', '', '', '', 'うん、待ってる → end_a_fin\nここまでで大丈夫 → end_a_fin_no', '', ''],
 
     ['end_a_fin', 'カオル（1997）',
@@ -466,7 +484,7 @@ var SAMPLE_SCENARIO = {
       '', '', '終わり', '', '', '', '', '',
       'はじめまして。……と書くのも、変な感じがします。\n\n' +
       '30年前の8月31日。知らない番号から「14106」が届いて、二人で夜の船に乗りました。\nあの番号の人に、ずっとお礼が言いたかったんです。……言いたかってん、ほんまに。\n\n' +
-      '昨日、夕日を見に行ったら、なぜかこのトークが残っていて。\n{名前}さん。あれは、あなただったんですね。\n\n' +
+      '昨日、夕日を見に行ったら、なぜかこのトークが残っていて。\n{名前}さんの{声の種類}も、二人で聞きました。30年前の夕方、ピッチに届いたのと、同じ{声の種類}でした。\nあれは、あなただったんですね。\n\n' +
       '［音声 14秒］\n（カオル）30年前、知らん番号から届いた「14106」。……あれ、あなたやったんやね。\n（アキラ）……ほんまに、ありがとう。',
       'アキラとカオル'],
 
@@ -481,8 +499,14 @@ var SAMPLE_SCENARIO = {
     ['end_b', 'カオル（1997）',
       'ベル鳴った。アキラからや。\nアキラの表で読んだら……「かならずかえる」。\n\n' +
       '船、出てしもた。\nでも、ちゃんと届いた。\n\n' +
+      '{名前}。最後に、ひとつだけお願い。\n{名前}の声、聞かせてくれへん？\n30年後の人の声、いっぺん聞いてみたいねん。\n\n' +
+      '【南港ラブストーリー】トーク画面のマイクのボタンを押して、カオルに声を送れます。\n（話すのが難しいときは、文字で送っても大丈夫です）',
+      '', '', '声', '声', 'end_b_voice', '', '', '', '', ''],
+
+    ['end_b_voice', 'カオル（1997）',
+      '……届いた。\nほんまに、30年後に{名前}がおるんやね。\nこの{声の種類}、ずっと覚えとく。\n\n' +
       '{名前}。ありがとう。\nうち、こっちで待ってみる。\n\n' +
-      '最後に、ひとつだけ。\n……明日、もう一回だけ、連絡してもええ？',
+      '……明日、もう一回だけ、連絡してもええ？',
       '', '', '選択', '', '', '', '', 'うん、待ってる → end_b_fin\nここまでで大丈夫 → end_b_fin_no', '', ''],
 
     ['end_b_fin', 'カオル（1997）',
@@ -491,7 +515,7 @@ var SAMPLE_SCENARIO = {
       '【南港ラブストーリー】― END「まだ、あなたを待っている。」―',
       '', '', '終わり', '', '', '', '', '',
       '{名前}さん。昨日は、ありがとう。カオルです。\n\n' +
-      'あれから30年。毎年8月31日は、デッキのベンチで夕日を見ています。\n\n' +
+      'あれから30年。毎年8月31日は、デッキのベンチで夕日を見ています。\nあの日ピッチに届いた、{名前}さんの{声の種類}を思い出しながら。\n\n' +
       '今朝、ポストに絵はがきが届いていました。\n島の海の写真に、数字だけ。\n「14106」\n\n' +
       '［音声 6秒］\n……もうちょっとだけ、待ってみるわ。\nあなたも、元気でね。',
       'カオル'],
@@ -594,7 +618,7 @@ function writeSample_(ss) {
   scenes.setColumnWidth(3, 380);
   scenes.setColumnWidth(4, 260);
   scenes.setColumnWidth(12, 300);
-  var waits = SpreadsheetApp.newDataValidation().requireValueInList(['ボタン', '答え', '選択', '入力', '終わり'], true).build();
+  var waits = SpreadsheetApp.newDataValidation().requireValueInList(['ボタン', '答え', '選択', '入力', '声', '終わり'], true).build();
   scenes.getRange(2, 6, 200, 1).setDataValidation(waits);
   ss.getSheetByName(SHEET.settings).setColumnWidths(1, 3, 260);
   ss.getSheetByName(SHEET.characters).setColumnWidths(1, 3, 260);
@@ -650,6 +674,7 @@ function doPost(e) {
       var input;
       if (ev.type === 'follow') input = { type: 'follow' };
       else if (ev.type === 'message' && ev.message.type === 'text') input = { type: 'text', text: ev.message.text };
+      else if (ev.type === 'message' && ev.message.type === 'audio') input = { type: 'audio', duration: ev.message.duration || 0 };
       else if (ev.type === 'message' && ev.message.type !== 'sticker') input = { type: 'text', text: '' };
       else return;
       try {

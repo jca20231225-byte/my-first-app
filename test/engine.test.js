@@ -10,7 +10,8 @@ const NIGHT = Date.UTC(2027, 7, 31, 10); // 日本時間 19:00
 function play(inputs, now = NOON) {
   let state = null, last;
   for (const t of inputs) {
-    last = Engine.handle(scn, state, t === 'follow' ? { type: 'follow' } : { type: 'text', text: t }, now);
+    const input = t === 'follow' ? { type: 'follow' } : t.startsWith('VOICE:') ? { type: 'audio', duration: Number(t.slice(6)) } : { type: 'text', text: t };
+    last = Engine.handle(scn, state, input, now);
     assert.ok(last.messages.length <= 5);
     state = last.state;
   }
@@ -56,12 +57,25 @@ r = play([...toChoice, '「一緒に行く」と伝える', 'あいしてる']);
 assert.match(all(r), /数字しか/);
 r = play([...toChoice, '「一緒に行く」と伝える', '60141']);
 assert.strictEqual(r.state.scene, 'end_a');
+assert.match(all(r), /声、聞かせて/);
+// 声を待つ：スタンプなど空の入力では進まない
+r = play([...toChoice, '「一緒に行く」と伝える', '60141', '']);
+assert.match(all(r), /ボイスメッセージで送って/);
+// 声を送ると進み、{声の種類} は「声」
+r = play([...toChoice, '「一緒に行く」と伝える', '60141', 'VOICE:4200']);
+assert.strictEqual(r.state.scene, 'end_a_voice');
+assert.strictEqual(r.state.vars['声'], '（声 4秒）');
+assert.match(all(r), /この声、ずっと覚えとく/);
 assert.match(all(r), /ハル。ほんまに、ありがとう/);
 assert.deepStrictEqual(r.quickReplies, ['うん、待ってる', 'ここまでで大丈夫']);
+// 文字でも進める。{声の種類} は「言葉」
+r = play([...toChoice, '「一緒に行く」と伝える', '60141', '幸せになってね']);
+assert.strictEqual(r.state.vars['声'], '幸せになってね');
+assert.match(all(r), /この言葉、ずっと覚えとく/);
 // 翌日の連絡を断った人には送らない
-r = play([...toChoice, '「一緒に行く」と伝える', '60141', 'ここまでで大丈夫']);
+r = play([...toChoice, '「一緒に行く」と伝える', '60141', 'VOICE:4200', 'ここまでで大丈夫']);
 assert.ok(r.state.finished && !r.state.pending);
-r = play([...toChoice, '「一緒に行く」と伝える', '60141', 'うん、待ってる']);
+r = play([...toChoice, '「一緒に行く」と伝える', '60141', 'VOICE:4200', 'うん、待ってる']);
 assert.match(r.messages.at(-1).text, /あの日、南港で/);
 // 翌日メッセージ：翌日18時（日本時間）、名前入り
 assert.strictEqual(r.state.pending.at, Date.UTC(2027, 8, 1, 9));
@@ -69,7 +83,7 @@ assert.strictEqual(r.state.scene, 'end_a_fin');
 assert.strictEqual(Engine.due(scn, r.state, Date.UTC(2027, 8, 1, 8)), null);
 let d = Engine.due(scn, r.state, Date.UTC(2027, 8, 1, 9, 5));
 assert.strictEqual(d.messages[0].speaker, 'アキラとカオル');
-assert.match(d.messages.at(-2).text, /ハルさん/);
+assert.match(d.messages.at(-2).text, /ハルさんの声も、二人で聞きました/);
 // 音声：ファイル未設定でも字幕つきで流れる
 assert.deepStrictEqual(d.messages.at(-1).audio, { kind: '音声', sec: 14, url: '' });
 assert.match(d.messages.at(-1).text, /ありがとう/);
@@ -83,16 +97,17 @@ r = play([...toChoice, '「ここで待つ」と伝える', '93444371']);
 assert.match(all(r), /数字ごと逆さ/);
 r = play([...toChoice, '「ここで待つ」と伝える', '39443417']);
 assert.strictEqual(r.state.scene, 'end_b');
-r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'うん、待ってる']);
-assert.deepStrictEqual(r.state.choices, ['q6:「ここで待つ」と伝える', 'end_b:うん、待ってる']);
+r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'VOICE:3000', 'うん、待ってる']);
+assert.deepStrictEqual(r.state.choices, ['q6:「ここで待つ」と伝える', 'end_b_voice:うん、待ってる']);
 d = Engine.due(scn, r.state, r.state.pending.at);
 assert.strictEqual(d.messages[0].speaker, 'カオル');
+assert.match(d.messages[1].text, /ハルさんの声を思い出しながら/);
 
 // 終わったあと：ランダムな返事と「はじめから」
-r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'うん、待ってる', 'もしもし']);
+r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'VOICE:3000', 'うん、待ってる', 'もしもし']);
 assert.deepStrictEqual(r.quickReplies, ['はじめから']);
 assert.ok(['……（電波が届かへんみたい）', 'この番号は、現在使われておりません。', '0840', '……'].includes(r.messages[0].text));
-r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'うん、待ってる', 'はじめから']);
+r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'VOICE:3000', 'うん、待ってる', 'はじめから']);
 assert.strictEqual(r.state.scene, 'start');
 assert.deepStrictEqual(r.state.vars, {});
 

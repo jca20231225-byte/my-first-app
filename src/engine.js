@@ -12,7 +12,7 @@ var Engine = (function () {
     image: '画像URL', wait: '待ち方', answers: '正解', next: '次のシーン', hint: 'ヒント',
     wrong: '不正解のとき', buttons: 'ボタン・選択肢', nextDay: '翌日メッセージ', nextDaySpeaker: '翌日の話し手'
   };
-  var WAITS = ['ボタン', '答え', '選択', '入力', '終わり'];
+  var WAITS = ['ボタン', '答え', '選択', '入力', '声', '終わり'];
 
   var DEFAULT_SETTINGS = {
     '最初のシーン': 'start',
@@ -26,6 +26,7 @@ var Engine = (function () {
     'ボタンを待つとき': '準備ができたら、下のボタンを押してください。',
     '選択を待つとき': '下の選択肢から、ひとつ選んでください。',
     '入力を待つとき': '文字で送ってください。',
+    '声を待つとき': 'ボイスメッセージで送ってください。話すのが難しいときは、文字でも大丈夫です。',
     '物語が終わったあと': 'この物語は、もう終わりました。もう一度はじめから体験するときは「はじめから」と送ってください。'
   };
 
@@ -100,7 +101,7 @@ var Engine = (function () {
         next: r[SCENE_COLUMNS.next],
         hint: r[SCENE_COLUMNS.hint],
         wrong: parseWrong(r[SCENE_COLUMNS.wrong]),
-        variable: wait === '入力' ? (splitList(r[SCENE_COLUMNS.answers])[0] || '名前') : '',
+        variable: wait === '入力' ? (splitList(r[SCENE_COLUMNS.answers])[0] || '名前') : wait === '声' ? (splitList(r[SCENE_COLUMNS.answers])[0] || '声') : '',
         choices: wait === '選択' ? parseChoices(r[SCENE_COLUMNS.buttons]) : [],
         button: wait === 'ボタン' ? (str(r[SCENE_COLUMNS.buttons]).split('\n')[0] || '次へ') : '',
         nextDay: parseBubbles(r[SCENE_COLUMNS.nextDay], r[SCENE_COLUMNS.nextDaySpeaker] || speaker)
@@ -234,6 +235,17 @@ var Engine = (function () {
           state.vars[cur.variable] = text.slice(0, 12);
           scene = enter(scn, state, cur.next, now, out);
         } else { out.push(sys(scn.settings['入力を待つとき'])); scene = cur; }
+      } else if (cur.wait === '声') {
+        // ボイスメッセージを待つ（文字でも進める）。{変数名}＝内容、{変数名の種類}＝「声」か「言葉」
+        if (input.type === 'audio') {
+          state.vars[cur.variable] = '（声 ' + Math.max(1, Math.round((input.duration || 0) / 1000)) + '秒）';
+          state.vars[cur.variable + 'の種類'] = '声';
+          scene = enter(scn, state, cur.next, now, out);
+        } else if (n) {
+          state.vars[cur.variable] = text.slice(0, 200);
+          state.vars[cur.variable + 'の種類'] = '言葉';
+          scene = enter(scn, state, cur.next, now, out);
+        } else { out.push(sys(scn.settings['声を待つとき'])); scene = cur; }
       } else if (cur.wait === '選択') {
         var pick = cur.choices.filter(function (c) { return normalize(c.label) === n; })[0];
         if (pick && n) {
@@ -276,7 +288,7 @@ var Engine = (function () {
           if (b.speaker && !scn.characters[b.speaker]) add(id, '話し手「' + b.speaker + '」が「登場人物」の表にいません');
         });
       });
-      if ((s.wait === 'ボタン' || s.wait === '答え' || s.wait === '入力') && !scn.scenes[s.next]) add(id, '次のシーン「' + s.next + '」が見つかりません');
+      if ((s.wait === 'ボタン' || s.wait === '答え' || s.wait === '入力' || s.wait === '声') && !scn.scenes[s.next]) add(id, '次のシーン「' + s.next + '」が見つかりません');
       if (s.wait === '答え' && !s.answers.length) add(id, '正解が空です');
       if (s.wait === 'ボタン' && s.button.length > 20) add(id, 'ボタンの文字は20文字までです');
       if (s.wait === '選択') {
