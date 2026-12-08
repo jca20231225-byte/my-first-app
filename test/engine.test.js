@@ -47,9 +47,9 @@ assert.match(all(r), /英語/);
 // 回想シーン：問題の合間に、アキラとカオルの思い出のトークが入る
 r = play([...P, 'あいしてる', 'どんな晩？']);
 assert.strictEqual(r.state.scene, 'kaiso1');
-assert.ok(r.messages.some(m => m.speaker === 'アキラ（回想）') && r.messages.some(m => m.speaker === 'カオル（回想）'));
+assert.ok(r.messages.some(m => m.audio && m.audio.id === 'R01'), '回想はラジオドラマの音声で流れる');
 assert.ok(r.messages.length <= 5);
-['kaiso1', 'kaiso2', 'kaiso3'].forEach(id => assert.ok(!scn.scenes[id].bubbles.some(b => b.audio), id + ' のアキラは声を出さない'));
+['kaiso1', 'kaiso2', 'kaiso3'].forEach((id, i) => assert.ok(scn.scenes[id].bubbles.some(b => b.audio && b.audio.id === 'R0' + (i + 1)), id));
 const Q = [...P, 'アイシテル', 'どんな晩？', 'うん', '１００', '聞かせて', 'うん', 'いかないで', '思い出してみて', 'うん', 'ベンチに着いた'];
 r = play([...Q, 'なたみけろ']);
 assert.match(all(r), /意味がわからない/);
