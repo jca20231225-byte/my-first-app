@@ -52,9 +52,12 @@ var Engine = (function () {
       var m = b.match(/^【([^】]+)】\s*/);
       if (m) { speaker = m[1].trim(); b = b.slice(m[0].length); }
       // ［音声 9秒］URL（2行目からは字幕）／［効果音 2秒］URL
-      var a = b.match(/^［(音声|効果音)\s*(\d+(?:\.\d+)?)\s*秒］[ \t　]*(https?:\/\/\S+)?\s*/);
+      // ［音声 9秒 V01］のように、最後に目印（番号）を付けてもよい
+      var a = b.match(/^［(音声|効果音)\s*(\d+(?:\.\d+)?)\s*秒(?:[ 　]+([A-Za-z0-9_]+))?\s*］[ \t　]*(https?:\/\/\S+)?\s*/);
       if (a) {
-        return { speaker: speaker, text: b.slice(a[0].length), audio: { kind: a[1], sec: Number(a[2]), url: a[3] || '' } };
+        var audio = { kind: a[1], sec: Number(a[2]), url: a[4] || '' };
+        if (a[3]) audio.id = a[3];
+        return { speaker: speaker, text: b.slice(a[0].length), audio: audio };
       }
       // ［画像 q1_memo.jpg］URL（2行目からは、画像がまだ無いときに代わりに送る文字）
       var g = b.match(/^［画像\s*([^］]*)］[ \t　]*(https?:\/\/\S+)?\s*/);
@@ -328,7 +331,7 @@ var Engine = (function () {
       var s = scn.scenes[id];
       [s.bubbles, s.nightBubbles, s.nextDay].forEach(function (bs) {
         bs.forEach(function (b) {
-          if (b.audio && !b.audio.url) list.push('「' + id + '」の' + b.audio.kind + '（' + b.audio.sec + '秒）：' + (b.text.split('\n')[0] || ''));
+          if (b.audio && !b.audio.url) list.push('「' + id + '」の' + b.audio.kind + (b.audio.id ? ' ' + b.audio.id : '') + '（' + b.audio.sec + '秒）：' + (b.text.split('\n')[0] || ''));
           if (b.img && !b.img.url) list.push('「' + id + '」の画像：' + (b.img.name || (b.text.split('\n')[0] || '')));
         });
       });

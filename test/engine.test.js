@@ -26,7 +26,7 @@ assert.deepStrictEqual(r.quickReplies, ['ATCにいる']);
 // 名前を覚えて呼ぶ
 r = play(['follow', 'ATCにいる', '2027年（令和9年）', 'ハル']);
 assert.strictEqual(r.state.vars['名前'], 'ハル');
-assert.match(r.messages[0].text, /^ハル、やね。/);
+assert.match(r.messages[0].text, /^ハル、だね。/);
 assert.strictEqual(r.messages[0].speaker, 'カオル（1997）');
 
 const P = ['follow', 'ATCにいる', '2027年（令和9年）', 'ハル'];
@@ -34,14 +34,14 @@ const P = ['follow', 'ATCにいる', '2027年（令和9年）', 'ハル'];
 r = play([...P, 'いしてる']);
 assert.match(all(r), /惜しい/);
 r = play([...P, 'こんにちは']);
-assert.match(all(r), /ちゃうと思う/);
+assert.match(all(r), /違うと思う/);
 r = play([...P, 'ヒント']);
 assert.match(all(r), /英語/);
 
 // 6問：表記ゆれ（カタカナ・全角・小さい字）
 const Q = [...P, 'アイシテル', '１００', 'いかないで', 'ベンチに着いた'];
 r = play([...Q, 'なたみけろ']);
-assert.match(all(r), /意味わからへん/);
+assert.match(all(r), /意味がわからない/);
 r = play([...Q, 'ユウヒマデ', 'ケッコンシヨウ']);
 assert.strictEqual(r.state.scene, 'q6');
 assert.match(all(r), /まだ明るい/);
@@ -52,7 +52,7 @@ assert.match(all(r), /もう暗い/);
 const toChoice = [...Q, '夕日まで', '結婚しよう'];
 // ルートA
 r = play([...toChoice, '「一緒に行く」と伝える', '14106']);
-assert.match(all(r), /逆や/);
+assert.match(all(r), /逆だよ/);
 r = play([...toChoice, '「一緒に行く」と伝える', 'あいしてる']);
 assert.match(all(r), /数字しか/);
 r = play([...toChoice, '「一緒に行く」と伝える', '60141']);
@@ -65,13 +65,13 @@ assert.match(all(r), /ボイスメッセージで送って/);
 r = play([...toChoice, '「一緒に行く」と伝える', '60141', 'VOICE:4200']);
 assert.strictEqual(r.state.scene, 'end_a_voice');
 assert.strictEqual(r.state.vars['声'], '（声 4秒）');
-assert.match(all(r), /この声、ずっと覚えとく/);
-assert.match(all(r), /ハル。ほんまに、ありがとう/);
+assert.match(all(r), /この声、ずっと覚えておく/);
+assert.match(all(r), /ハル。本当に、ありがとう/);
 assert.deepStrictEqual(r.quickReplies, ['うん、待ってる', 'ここまでで大丈夫']);
 // 文字でも進める。{声の種類} は「言葉」
 r = play([...toChoice, '「一緒に行く」と伝える', '60141', '幸せになってね']);
 assert.strictEqual(r.state.vars['声'], '幸せになってね');
-assert.match(all(r), /この言葉、ずっと覚えとく/);
+assert.match(all(r), /この言葉、ずっと覚えておく/);
 // 翌日の連絡を断った人には送らない
 r = play([...toChoice, '「一緒に行く」と伝える', '60141', 'VOICE:4200', 'ここまでで大丈夫']);
 assert.ok(r.state.finished && !r.state.pending);
@@ -85,14 +85,14 @@ let d = Engine.due(scn, r.state, Date.UTC(2027, 8, 1, 9, 5));
 assert.strictEqual(d.messages[0].speaker, 'アキラとカオル');
 assert.match(d.messages.at(-2).text, /ハルさんの声も、二人で聞きました/);
 // 音声：ファイル未設定でも字幕つきで流れる
-assert.deepStrictEqual(d.messages.at(-1).audio, { kind: '音声', sec: 13, url: '' });
+assert.deepStrictEqual(d.messages.at(-1).audio, { kind: '音声', sec: 13, url: '', id: 'V02' });
 assert.match(d.messages.at(-1).text, /ありがとう/);
 assert.strictEqual(Engine.handle(scn, null, { type: 'follow' }, NOON).messages[0].audio.kind, '効果音');
 assert.strictEqual(d.state.pending, null);
 
 // ルートB
 r = play([...toChoice, '「ここで待つ」と伝える', '71434493']);
-assert.match(all(r), /逆や/);
+assert.match(all(r), /逆だよ/);
 r = play([...toChoice, '「ここで待つ」と伝える', '93444371']);
 assert.match(all(r), /数字ごと逆さ/);
 r = play([...toChoice, '「ここで待つ」と伝える', '39443417']);
@@ -106,7 +106,7 @@ assert.match(d.messages[1].text, /ハルさんの声を思い出しながら/);
 // 終わったあと：ランダムな返事と「はじめから」
 r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'VOICE:3000', 'うん、待ってる', 'もしもし']);
 assert.deepStrictEqual(r.quickReplies, ['はじめから']);
-assert.ok(['……（電波が届かへんみたい）', 'この番号は、現在使われておりません。', '0840', '……'].includes(r.messages[0].text));
+assert.ok(['……（電波が届かないみたい）', 'この番号は、現在使われておりません。', '0840', '……'].includes(r.messages[0].text));
 r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'VOICE:3000', 'うん、待ってる', 'はじめから']);
 assert.strictEqual(r.state.scene, 'start');
 assert.deepStrictEqual(r.state.vars, {});
@@ -126,5 +126,19 @@ assert.ok(Engine.missingAudio(scn).some(l => /q4_paper\.jpg/.test(l)));
 // 謎の場面では、画像を含めて吹き出しが5つ以内
 ['q1', 'q3', 'q4', 'q5'].forEach(id => assert.ok(scn.scenes[id].bubbles.length <= 5, id));
 assert.ok(scn.scenes.q1.bubbles.some(b => b.img && b.img.name === 'q1_memo.jpg'));
+
+// 声の目印：［音声 8秒 V01］。声のファイルがすべてそろっているか
+const ab = Engine.parseScenario({ scenes: [['シーンID', '話し手', 'メッセージ', '待ち方'], ['s', 'カ', '［音声 8秒 V01］ https://x.test/v.m4a\n字幕', '終わり']], characters: [], settings: [] }).scenes.s.bubbles[0];
+assert.deepStrictEqual(ab.audio, { kind: '音声', sec: 8, url: 'https://x.test/v.m4a', id: 'V01' });
+assert.strictEqual(ab.text, '字幕');
+const fs = require('fs');
+const ids = new Set();
+Object.values(scn.scenes).forEach(sc => [sc.bubbles, sc.nightBubbles, sc.nextDay].forEach(bs => bs.forEach(b => {
+  if (b.audio && b.audio.kind === '音声') { assert.ok(b.audio.id, sc.id + ' の声に目印がありません'); ids.add(b.audio.id); }
+})));
+assert.ok(ids.size >= 18, '声の数：' + ids.size);
+ids.forEach(id => assert.ok(fs.readdirSync(__dirname + '/../assets/voice').some(f => f.startsWith(id + '_') || f === id + '.m4a'), id + ' の声のファイルがありません'));
+// 関西弁が残っていないこと
+assert.ok(!/へん[。、？…]|ほんま|ちゃう|やねん|うち、/.test(JSON.stringify(require('../src/scenario.js'))), '関西弁が残っています');
 
 console.log('すべてのテストに合格しました');
