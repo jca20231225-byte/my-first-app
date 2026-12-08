@@ -168,15 +168,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
       <div>
         <h3>カオルの声</h3>
         <div class="seg" id="kvoice">
-          <button type="button" data-v="K1" aria-pressed="true">候補1</button>
-          <button type="button" data-v="K2" aria-pressed="false">候補2</button>
+          <button type="button" data-v="K1" aria-pressed="true">候補1（Yuko）</button>
+          <button type="button" data-v="K2" aria-pressed="false">候補2（Osaka）</button>
         </div>
         <h3 style="margin-top:12px">アキラの声</h3>
         <div class="seg" id="avoice">
-          <button type="button" data-v="A1" aria-pressed="true">候補1</button>
-          <button type="button" data-v="A2" aria-pressed="false">候補2</button>
+          <button type="button" data-v="A1" aria-pressed="true">候補1（Occhan）</button>
+          <button type="button" data-v="A2" aria-pressed="false">候補2（Goro）</button>
         </div>
-        <p style="margin-top:6px">声は音声合成の仮の声です。本番は役者の声に差し替えられます。</p>
+        <p style="margin-top:6px">声は ElevenLabs のAIの声です。カオルの候補1は「Yuko／Aiko」、候補2は「Osaka Woman／Tsuki」（1997年／2027年）。人の声に差し替えることもできます。</p>
       </div>
       <button class="act" id="restart" type="button">はじめから遊ぶ</button>
       <div class="state" id="state"></div>
@@ -190,7 +190,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
     <div><h2>本番のLINEとの違い</h2><p>本番では、プレイヤーがLINE公式アカウントを友だち追加すると物語が始まります。翌日のメッセージは実際に次の日の朝に届きます。</p></div>
     <div><h2>物語を書き換えるには</h2><p>本番ではGoogleスプレッドシートの表を書き換えるだけです。この試作版は、最初に用意した試作シナリオで動いています。</p></div>
   </div>
-  <p class="note">試作版です。登場人物・出来事はすべて架空のもので、施設内の場所は仮の設定です。<br>仮の声：VOICEVOX:冥鳴ひまり、VOICEVOX:九州そら、VOICEVOX:青山龍星、VOICEVOX:玄野武宏</p>
+  <p class="note">試作版です。登場人物・出来事はすべて架空のもので、施設内の場所は仮の設定です。<br>声：ElevenLabs で作成</p>
 </section>
 
 <dialog class="zoom" id="zoom"><img id="zoomimg" alt=""><button type="button" id="zoomclose" aria-label="閉じる">×</button></dialog>
@@ -233,7 +233,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
       body = '<div class="voice"><button type="button" class="play" data-i="' + (sounds.length - 1) + '" aria-label="' + esc(m.audio.kind) + 'を再生">' +
         '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg></button>' +
         '<span class="wave"></span><span class="dur">0:' + String(sec).padStart(2, '0') + '</span></div>' +
-        '<div class="cap">' + (m.audio.kind === '効果音' ? '効果音：' : '字幕：') + esc(m.text) + (m.audio.url ? '' : (m.audio.kind === '効果音' ? '（仮の音）' : '（仮の声）')) + '</div>';
+        '<div class="cap">' + (m.audio.kind === '効果音' ? '効果音：' : '字幕：') + esc(m.text) + (m.audio.url ? '' : (m.audio.kind === '効果音' ? '（仮の音）' : '（読み上げ）')) + '</div>';
     }
     const src = m.img ? (m.img.url ? Engine.directUrl(m.img.url) : (m.img.name ? 'images/' + m.img.name : '')) : '';
     if (src) body = '<button type="button" class="pic" aria-label="画像を大きく表示"><img src="' + esc(src) + '" alt="' + esc(m.text || '画像') + '" loading="lazy"></button>';
