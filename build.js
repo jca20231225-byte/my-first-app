@@ -19,4 +19,7 @@ for (const f of fs.readdirSync(__dirname + '/assets/voice').filter(f => f.endsWi
   const out = __dirname + '/dist/voice/' + f.replace(/\.m4a$/, '.mp3');
   if (!fs.existsSync(out)) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', __dirname + '/assets/voice/' + f, '-c:a', 'libmp3lame', '-b:a', '96k', out]);
 }
+// 画像も試作版の横に置く
+fs.mkdirSync(__dirname + '/dist/images', { recursive: true });
+for (const f of fs.readdirSync(__dirname + '/assets/images')) fs.copyFileSync(__dirname + '/assets/images/' + f, __dirname + '/dist/images/' + f);
 console.log('dist/ を作成しました');

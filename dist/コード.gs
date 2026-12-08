@@ -58,8 +58,13 @@ var Engine = (function () {
       if (a) {
         return { speaker: speaker, text: b.slice(a[0].length), audio: { kind: a[1], sec: Number(a[2]), url: a[3] || '' } };
       }
+      // ［画像 q1_memo.jpg］URL（2行目からは、画像がまだ無いときに代わりに送る文字）
+      var g = b.match(/^［画像\s*([^］]*)］[ \t　]*(https?:\/\/\S+)?\s*/);
+      if (g) {
+        return { speaker: speaker, text: b.slice(g[0].length), img: { name: g[1].trim(), url: g[2] || '' } };
+      }
       return { speaker: speaker, text: b };
-    }).filter(function (b) { return b.text || b.audio; });
+    }).filter(function (b) { return b.text || b.audio || b.img; });
   }
 
   function splitList(s) {
@@ -163,6 +168,7 @@ var Engine = (function () {
   function sayBubble(state, b) {
     var m = say(state, b.speaker, b.text);
     if (b.audio) m.audio = b.audio;
+    if (b.img) m.img = b.img;
     return m;
   }
 
@@ -325,6 +331,7 @@ var Engine = (function () {
       [s.bubbles, s.nightBubbles, s.nextDay].forEach(function (bs) {
         bs.forEach(function (b) {
           if (b.audio && !b.audio.url) list.push('「' + id + '」の' + b.audio.kind + '（' + b.audio.sec + '秒）：' + (b.text.split('\n')[0] || ''));
+          if (b.img && !b.img.url) list.push('「' + id + '」の画像：' + (b.img.name || (b.text.split('\n')[0] || '')));
         });
       });
     });
@@ -377,7 +384,8 @@ var SAMPLE_SCENARIO = {
     // ── 第1問　ATC入口：数字のあいさつ ──
     ['q1', 'カオル（1997）',
       '{名前}、やね。\nカオルです。よろしく。\n\n' +
-      'ほんまに30年後の人なら、これ読めるやろか。\nアキラが書いてくれたメモ、まだ持ってんねん。\n0840 → おはよう\n3341 → さみしい\n724106 → なにしてる\n\n' +
+      'ほんまに30年後の人なら、これ読めるやろか。\nアキラが書いてくれたメモ、まだ持ってんねん。\n\n' +
+      '［画像 q1_memo.jpg］\n（アキラのメモ）\n0840 → おはよう\n3341 → さみしい\n724106 → なにしてる\n\n' +
       '付き合う前の晩、アキラからベルに来たんが、これ。\n『14106』\n\n' +
       '「1」だけ、読み方がちょっと特別やねん。\nなんて書いてあるか、送って。',
       '', '', '答え', 'あいしてる、愛してる、あいしてます、愛してます', 'q2',
@@ -398,7 +406,8 @@ var SAMPLE_SCENARIO = {
     ['q3', 'カオル（1997）',
       '「001」……あ、逆さまか。100。\n今日、100日目やったんや。\nアキラ、「100日目に渡したいもんある」て言うてた……。\n\n' +
       '一週間前、アキラに言われてん。\n「夏が終わったら、遠くの町で働く。31日の夜の船で行く。一緒に来てくれへん？」\n……返事、できひんかった。それきり。\n\n' +
-      'カバンに、出さんかったFMのリクエストはがきが入ったままやった。\n【本文】\nいつも夜中に聴いてます。\nかぞえたら もうすぐ百日です。\nなつが終わると、あの人は遠くへ。\nいっしょに来てと言われたけど\nでも、返事ができませんでした。\n【リクエスト曲：ふたりで聴いた夏の曲】\n\n' +
+      'カバンに、出さんかったFMのリクエストはがきが入ったままやった。\n\n' +
+      '［画像 q3_postcard.jpg］\n【本文】\nいつも夜中に聴いてます。\nかぞえたら もうすぐ百日です。\nなつが終わると、あの人は遠くへ。\nいっしょに来てと言われたけど\nでも、返事ができませんでした。\n【リクエスト曲：ふたりで聴いた夏の曲】\n\n' +
       'ほんまに言いたかったこと、うち、ここに書いたつもりやねん。\n海の見える窓のとこで、読んでみて。',
       '', '', '答え', 'いかないで、行かないで', 'q4a',
       'はがきの本文の、各行のいちばん最初の字だけを、タテに読んでみて。',
@@ -412,8 +421,9 @@ var SAMPLE_SCENARIO = {
 
     // ── 第4問　海辺のデッキのベンチ：かえして ──
     ['q4', 'カオル（1997）',
-      'テレカの穴（○）は、おもてから見ると、こう。\n■■○■○■\n○■■■■■\n■■■○■○\n\n' +
-      '【2027年 南港】ベンチの脚元に、色あせた紙切れが挟まっている。テレカと同じ大きさで、鉛筆の字が並んでいる。\nこゆなうたれ\nみそぬかるひ\nませでけほろ\n\n' +
+      '［画像 q4_telecard.jpg］\nテレカの穴（○）は、おもてから見ると、こう。\n■■○■○■\n○■■■■■\n■■■○■○\n\n' +
+      '【2027年 南港】ベンチの脚元に、色あせた紙切れが挟まっている。テレカと同じ大きさで、鉛筆の字が並んでいる。\n\n' +
+      '【2027年 南港】［画像 q4_paper.jpg］\nこゆなうたれ\nみそぬかるひ\nませでけほろ\n\n' +
       'そっちに、何かあった？\nこのテレカを重ねたら、穴から何か読めるかもしれへん。読めた字、教えて。',
       '', '', '答え', 'ゆうひまで、夕日まで、夕陽まで', 'q5',
       '「かえして」は「返して」だけやない。\nカードを「うら○○して」重ねたら？',
@@ -424,7 +434,7 @@ var SAMPLE_SCENARIO = {
       '「でまひうゆ」……夕日まで？\n\n' +
       '【2027年 南港】手の中の紙切れが、すっと消えた。\n\n' +
       '{名前}が行ってくれたベンチ、こっちでも見てきた。\n脚に、紙が挟まってた。アキラの字や。\n「夕日が沈むまで、ここで待ってる」\n裏に、表が描いてある。\n\n' +
-      '　１２３４５\n１アイウエオ\n２カキクケコ\n３サシスセソ\n４タチツテト\n５ナニヌネノ\n６ハヒフヘホ\n７マミムメモ\n８ヤ－ユ－ヨ\n９ラリルレロ\n０ワヲン゛゜\n\n' +
+      '［画像 q5_table.jpg］\n　１２３４５\n１アイウエオ\n２カキクケコ\n３サシスセソ\n４タチツテト\n５ナニヌネノ\n６ハヒフヘホ\n７マミムメモ\n８ヤ－ユ－ヨ\n９ラリルレロ\n０ワヲン゛゜\n\n' +
       '今朝6時、知らん番号からベルに来た数字。\n間違いやと思て、うち、消しかけてん。\n『24432503328513』\n……語呂しか読めへん。読んで。昔、公衆電話が並んでたあたりで。',
       '', '', '答え', 'けっこんしよう、結婚しよう', 'q6',
       '2ケタずつ区切って。\n1ケタ目が行（1＝ア行、2＝カ行…）、2ケタ目が段。\nポケベルには、小さい字がないねん。',
@@ -644,7 +654,7 @@ function checkScenario() {
   var problems = Engine.check(scn);
   var audio = Engine.missingAudio(scn);
   var body = problems.length ? problems.join('\n') : 'シナリオはこのまま動かせます。';
-  if (audio.length) body += '\n\n【まだURLが入っていない音声（' + audio.length + '件）】\n字幕の文字で代わりに送ります。\n' + audio.join('\n');
+  if (audio.length) body += '\n\n【まだURLが入っていない音声・画像（' + audio.length + '件）】\n代わりに文字で送ります。\n' + audio.join('\n');
   SpreadsheetApp.getUi().alert(
     problems.length ? '見直したほうがよい点（' + problems.length + '件）' : '問題は見つかりませんでした',
     body, SpreadsheetApp.getUi().ButtonSet.OK);
@@ -760,6 +770,8 @@ function toLine_(scn, msgs, quick) {
   var out = msgs.map(function (m) {
     var msg;
     if (m.image) msg = { type: 'image', originalContentUrl: Engine.directUrl(m.image), previewImageUrl: Engine.directUrl(m.image) };
+    else if (m.img && /^https:\/\//.test(m.img.url)) msg = { type: 'image', originalContentUrl: Engine.directUrl(m.img.url), previewImageUrl: Engine.directUrl(m.img.url) };
+    else if (m.img) msg = { type: 'text', text: String(m.text || '（画像）').slice(0, 5000) };
     else if (m.audio && /^https:\/\//.test(m.audio.url)) msg = { type: 'audio', originalContentUrl: Engine.directUrl(m.audio.url), duration: Math.round(m.audio.sec * 1000) };
     else if (m.audio) msg = { type: 'text', text: (m.audio.kind === '音声' ? '（ボイスメッセージ）\n' : '（') + m.text + (m.audio.kind === '音声' ? '' : '）') };
     else msg = { type: 'text', text: String(m.text).slice(0, 5000) };

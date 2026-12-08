@@ -56,8 +56,13 @@ var Engine = (function () {
       if (a) {
         return { speaker: speaker, text: b.slice(a[0].length), audio: { kind: a[1], sec: Number(a[2]), url: a[3] || '' } };
       }
+      // ［画像 q1_memo.jpg］URL（2行目からは、画像がまだ無いときに代わりに送る文字）
+      var g = b.match(/^［画像\s*([^］]*)］[ \t　]*(https?:\/\/\S+)?\s*/);
+      if (g) {
+        return { speaker: speaker, text: b.slice(g[0].length), img: { name: g[1].trim(), url: g[2] || '' } };
+      }
       return { speaker: speaker, text: b };
-    }).filter(function (b) { return b.text || b.audio; });
+    }).filter(function (b) { return b.text || b.audio || b.img; });
   }
 
   function splitList(s) {
@@ -161,6 +166,7 @@ var Engine = (function () {
   function sayBubble(state, b) {
     var m = say(state, b.speaker, b.text);
     if (b.audio) m.audio = b.audio;
+    if (b.img) m.img = b.img;
     return m;
   }
 
@@ -323,6 +329,7 @@ var Engine = (function () {
       [s.bubbles, s.nightBubbles, s.nextDay].forEach(function (bs) {
         bs.forEach(function (b) {
           if (b.audio && !b.audio.url) list.push('「' + id + '」の' + b.audio.kind + '（' + b.audio.sec + '秒）：' + (b.text.split('\n')[0] || ''));
+          if (b.img && !b.img.url) list.push('「' + id + '」の画像：' + (b.img.name || (b.text.split('\n')[0] || '')));
         });
       });
     });

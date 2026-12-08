@@ -116,4 +116,15 @@ assert.strictEqual(Engine.directUrl('https://www.dropbox.com/scl/fi/abc123/V01.m
 assert.strictEqual(Engine.directUrl('https://www.dropbox.com/s/abc/icon.png?dl=0'), 'https://dl.dropboxusercontent.com/s/abc/icon.png');
 assert.strictEqual(Engine.directUrl('https://example.com/a.m4a'), 'https://example.com/a.m4a');
 
+// 画像の書き方：［画像 ファイル名］URL、2行目からは画像が無いときの文字
+const bs = Engine.parseScenario({ scenes: [['シーンID', '話し手', 'メッセージ', '待ち方'], ['s', 'カ', '前置き\n\n［画像 a.jpg］ https://x.test/a.jpg\n代わりの文字\n\n【2027年 南港】［画像 b.jpg］\nかみ', '終わり']], characters: [], settings: [] }).scenes.s.bubbles;
+assert.deepStrictEqual(bs[1].img, { name: 'a.jpg', url: 'https://x.test/a.jpg' });
+assert.strictEqual(bs[1].text, '代わりの文字');
+assert.strictEqual(bs[2].speaker, '2027年 南港');
+assert.deepStrictEqual(bs[2].img, { name: 'b.jpg', url: '' });
+assert.ok(Engine.missingAudio(scn).some(l => /q4_paper\.jpg/.test(l)));
+// 謎の場面では、画像を含めて吹き出しが5つ以内
+['q1', 'q3', 'q4', 'q5'].forEach(id => assert.ok(scn.scenes[id].bubbles.length <= 5, id));
+assert.ok(scn.scenes.q1.bubbles.some(b => b.img && b.img.name === 'q1_memo.jpg'));
+
 console.log('すべてのテストに合格しました');

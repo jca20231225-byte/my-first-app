@@ -49,6 +49,15 @@ h1{font-size:clamp(30px,5vw,48px)}h2{font-size:22px;margin-bottom:10px}
 .playing .wave{opacity:1;background:repeating-linear-gradient(90deg,#06c755 0 3px,transparent 3px 7px)}
 .dur{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
 .cap{font-size:13px;color:var(--sub);margin-top:4px;white-space:pre-wrap;max-width:260px}
+.pic{display:block;width:fit-content;padding:0;border:0;background:none;cursor:zoom-in;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px #0003}
+.pic img{display:block;width:240px;max-width:100%;height:auto}
+.msg .b.img{padding:0;background:none;box-shadow:none}
+.narr.img{background:none;padding:0}
+.av img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+dialog.zoom{border:0;padding:0;background:none;max-width:94vw;max-height:94vh}
+dialog.zoom::backdrop{background:#000c}
+dialog.zoom img{display:block;max-width:94vw;max-height:90vh;border-radius:10px}
+dialog.zoom button{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:22px;cursor:pointer}
 .narr .voice{justify-content:center;min-width:0}
 .quick{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 0}
 .quick button{flex:none;border:1.5px solid #2fae4f;color:light-dark(#1f7a38,#8fe0a4);background:var(--card);border-radius:99px;padding:8px 16px;font:inherit;font-size:15px;min-height:40px;cursor:pointer}
@@ -165,6 +174,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   <p class="note">試作版です。登場人物・出来事はすべて架空のもので、施設内の場所は仮の設定です。<br>仮の声：VOICEVOX:冥鳴ひまり、VOICEVOX:九州そら、VOICEVOX:青山龍星、VOICEVOX:玄野武宏</p>
 </section>
 
+<dialog class="zoom" id="zoom"><img id="zoomimg" alt=""><button type="button" id="zoomclose" aria-label="閉じる">×</button></dialog>
+
 <script>/*
  * 南港ラブストーリー ゲームエンジン
  * LINE（Google Apps Script）とブラウザ試作版の両方で、同じこのファイルを使います。
@@ -223,8 +234,13 @@ var Engine = (function () {
       if (a) {
         return { speaker: speaker, text: b.slice(a[0].length), audio: { kind: a[1], sec: Number(a[2]), url: a[3] || '' } };
       }
+      // ［画像 q1_memo.jpg］URL（2行目からは、画像がまだ無いときに代わりに送る文字）
+      var g = b.match(/^［画像\s*([^］]*)］[ \t　]*(https?:\/\/\S+)?\s*/);
+      if (g) {
+        return { speaker: speaker, text: b.slice(g[0].length), img: { name: g[1].trim(), url: g[2] || '' } };
+      }
       return { speaker: speaker, text: b };
-    }).filter(function (b) { return b.text || b.audio; });
+    }).filter(function (b) { return b.text || b.audio || b.img; });
   }
 
   function splitList(s) {
@@ -328,6 +344,7 @@ var Engine = (function () {
   function sayBubble(state, b) {
     var m = say(state, b.speaker, b.text);
     if (b.audio) m.audio = b.audio;
+    if (b.img) m.img = b.img;
     return m;
   }
 
@@ -490,6 +507,7 @@ var Engine = (function () {
       [s.bubbles, s.nightBubbles, s.nextDay].forEach(function (bs) {
         bs.forEach(function (b) {
           if (b.audio && !b.audio.url) list.push('「' + id + '」の' + b.audio.kind + '（' + b.audio.sec + '秒）：' + (b.text.split('\n')[0] || ''));
+          if (b.img && !b.img.url) list.push('「' + id + '」の画像：' + (b.img.name || (b.text.split('\n')[0] || '')));
         });
       });
     });
@@ -541,7 +559,8 @@ var SAMPLE_SCENARIO = {
     // ── 第1問　ATC入口：数字のあいさつ ──
     ['q1', 'カオル（1997）',
       '{名前}、やね。\nカオルです。よろしく。\n\n' +
-      'ほんまに30年後の人なら、これ読めるやろか。\nアキラが書いてくれたメモ、まだ持ってんねん。\n0840 → おはよう\n3341 → さみしい\n724106 → なにしてる\n\n' +
+      'ほんまに30年後の人なら、これ読めるやろか。\nアキラが書いてくれたメモ、まだ持ってんねん。\n\n' +
+      '［画像 q1_memo.jpg］\n（アキラのメモ）\n0840 → おはよう\n3341 → さみしい\n724106 → なにしてる\n\n' +
       '付き合う前の晩、アキラからベルに来たんが、これ。\n『14106』\n\n' +
       '「1」だけ、読み方がちょっと特別やねん。\nなんて書いてあるか、送って。',
       '', '', '答え', 'あいしてる、愛してる、あいしてます、愛してます', 'q2',
@@ -562,7 +581,8 @@ var SAMPLE_SCENARIO = {
     ['q3', 'カオル（1997）',
       '「001」……あ、逆さまか。100。\n今日、100日目やったんや。\nアキラ、「100日目に渡したいもんある」て言うてた……。\n\n' +
       '一週間前、アキラに言われてん。\n「夏が終わったら、遠くの町で働く。31日の夜の船で行く。一緒に来てくれへん？」\n……返事、できひんかった。それきり。\n\n' +
-      'カバンに、出さんかったFMのリクエストはがきが入ったままやった。\n【本文】\nいつも夜中に聴いてます。\nかぞえたら もうすぐ百日です。\nなつが終わると、あの人は遠くへ。\nいっしょに来てと言われたけど\nでも、返事ができませんでした。\n【リクエスト曲：ふたりで聴いた夏の曲】\n\n' +
+      'カバンに、出さんかったFMのリクエストはがきが入ったままやった。\n\n' +
+      '［画像 q3_postcard.jpg］\n【本文】\nいつも夜中に聴いてます。\nかぞえたら もうすぐ百日です。\nなつが終わると、あの人は遠くへ。\nいっしょに来てと言われたけど\nでも、返事ができませんでした。\n【リクエスト曲：ふたりで聴いた夏の曲】\n\n' +
       'ほんまに言いたかったこと、うち、ここに書いたつもりやねん。\n海の見える窓のとこで、読んでみて。',
       '', '', '答え', 'いかないで、行かないで', 'q4a',
       'はがきの本文の、各行のいちばん最初の字だけを、タテに読んでみて。',
@@ -576,8 +596,9 @@ var SAMPLE_SCENARIO = {
 
     // ── 第4問　海辺のデッキのベンチ：かえして ──
     ['q4', 'カオル（1997）',
-      'テレカの穴（○）は、おもてから見ると、こう。\n■■○■○■\n○■■■■■\n■■■○■○\n\n' +
-      '【2027年 南港】ベンチの脚元に、色あせた紙切れが挟まっている。テレカと同じ大きさで、鉛筆の字が並んでいる。\nこゆなうたれ\nみそぬかるひ\nませでけほろ\n\n' +
+      '［画像 q4_telecard.jpg］\nテレカの穴（○）は、おもてから見ると、こう。\n■■○■○■\n○■■■■■\n■■■○■○\n\n' +
+      '【2027年 南港】ベンチの脚元に、色あせた紙切れが挟まっている。テレカと同じ大きさで、鉛筆の字が並んでいる。\n\n' +
+      '【2027年 南港】［画像 q4_paper.jpg］\nこゆなうたれ\nみそぬかるひ\nませでけほろ\n\n' +
       'そっちに、何かあった？\nこのテレカを重ねたら、穴から何か読めるかもしれへん。読めた字、教えて。',
       '', '', '答え', 'ゆうひまで、夕日まで、夕陽まで', 'q5',
       '「かえして」は「返して」だけやない。\nカードを「うら○○して」重ねたら？',
@@ -588,7 +609,7 @@ var SAMPLE_SCENARIO = {
       '「でまひうゆ」……夕日まで？\n\n' +
       '【2027年 南港】手の中の紙切れが、すっと消えた。\n\n' +
       '{名前}が行ってくれたベンチ、こっちでも見てきた。\n脚に、紙が挟まってた。アキラの字や。\n「夕日が沈むまで、ここで待ってる」\n裏に、表が描いてある。\n\n' +
-      '　１２３４５\n１アイウエオ\n２カキクケコ\n３サシスセソ\n４タチツテト\n５ナニヌネノ\n６ハヒフヘホ\n７マミムメモ\n８ヤ－ユ－ヨ\n９ラリルレロ\n０ワヲン゛゜\n\n' +
+      '［画像 q5_table.jpg］\n　１２３４５\n１アイウエオ\n２カキクケコ\n３サシスセソ\n４タチツテト\n５ナニヌネノ\n６ハヒフヘホ\n７マミムメモ\n８ヤ－ユ－ヨ\n９ラリルレロ\n０ワヲン゛゜\n\n' +
       '今朝6時、知らん番号からベルに来た数字。\n間違いやと思て、うち、消しかけてん。\n『24432503328513』\n……語呂しか読めへん。読んで。昔、公衆電話が並んでたあたりで。',
       '', '', '答え', 'けっこんしよう、結婚しよう', 'q6',
       '2ケタずつ区切って。\n1ケタ目が行（1＝ア行、2＝カ行…）、2ケタ目が段。\nポケベルには、小さい字がないねん。',
@@ -726,6 +747,8 @@ if (typeof module !== 'undefined') module.exports = SAMPLE_SCENARIO;
   const ACCOUNT = '南港ラブストーリー';
   const COLORS = {'？？？':'#5b6b78','カオル（1997）':'#d9707a','アキラとカオル':'#3f7f8f','カオル':'#b8606a'};
   const NARRATOR = '2027年 南港';
+  const ICONS = {'？？？':'icon_unknown.png','カオル（1997）':'icon_kaoru1997.png','2027年 南港':'icon_nanko2027.png','アキラとカオル':'icon_akira_kaoru.png','カオル':'icon_kaoru2027.png','南港ラブストーリー':'icon_brand.png'};
+  const iconOf = name => { const c = scn.characters[name]; return (c && /^https:/.test(c.icon)) ? Engine.directUrl(c.icon) : (ICONS[name] ? 'images/' + ICONS[name] : ''); };
   const $ = id => document.getElementById(id);
   const log = $('log'), quick = $('quick');
   let state = null, timeMode = 'now', busy = false, offset = 0;
@@ -756,10 +779,13 @@ if (typeof module !== 'undefined') module.exports = SAMPLE_SCENARIO;
         '<span class="wave"></span><span class="dur">0:' + String(sec).padStart(2, '0') + '</span></div>' +
         '<div class="cap">' + (m.audio.kind === '効果音' ? '効果音：' : '字幕：') + esc(m.text) + (m.audio.url ? '' : (m.audio.kind === '効果音' ? '（仮の音）' : '（仮の声）')) + '</div>';
     }
-    if (name === NARRATOR) { el.className = 'narr'; el.innerHTML = body; return el; }
+    const src = m.img ? (m.img.url ? Engine.directUrl(m.img.url) : (m.img.name ? 'images/' + m.img.name : '')) : '';
+    if (src) body = '<button type="button" class="pic" aria-label="画像を大きく表示"><img src="' + esc(src) + '" alt="' + esc(m.text || '画像') + '" loading="lazy"></button>';
+    if (name === NARRATOR) { el.className = 'narr' + (src ? ' img' : ''); el.innerHTML = body; return el; }
     el.className = 'msg';
-    el.innerHTML = '<div class="av" style="background:' + (COLORS[name] || '#ef8b6f') + '">' + esc(name.charAt(0)) + '</div>' +
-      '<div><div class="who">' + esc(name) + '</div><div class="b">' + body + '</div></div>';
+    const icon = iconOf(name);
+    el.innerHTML = '<div class="av" style="background:' + (COLORS[name] || '#ef8b6f') + '">' + (icon ? '<img src="' + esc(icon) + '" alt="">' : esc(name.charAt(0))) + '</div>' +
+      '<div><div class="who">' + esc(name) + '</div><div class="b' + (src ? ' img' : '') + '">' + body + '</div></div>';
     if (m.speaker && m.speaker !== ACCOUNT) $('title').textContent = m.speaker;
     return el;
   }
@@ -772,7 +798,7 @@ if (typeof module !== 'undefined') module.exports = SAMPLE_SCENARIO;
     for (const m of res.messages) {
       const t = document.createElement('div'); t.className = 'msg typing';
       t.innerHTML = '<div class="av" style="background:#9aa7ae">…</div><div><div class="b">・・・</div></div>';
-      add(t); await wait(450 + Math.min(1400, (m.text || '').length * 18)); t.remove();
+      add(t); await wait(m.img ? 900 : 450 + Math.min(1400, (m.text || '').length * 18)); t.remove();
       add(bubble(m));
     }
     quick.innerHTML = (res.quickReplies || []).map(q => '<button type="button">' + esc(q) + '</button>').join('');
@@ -878,6 +904,12 @@ if (typeof module !== 'undefined') module.exports = SAMPLE_SCENARIO;
     });
   }
   log.addEventListener('click', e => { const b = e.target.closest('.play'); if (b) play(sounds[+b.dataset.i], b); });
+  log.addEventListener('click', e => {
+    const p = e.target.closest('.pic'); if (!p) return;
+    const img = p.querySelector('img'); $('zoomimg').src = img.src; $('zoomimg').alt = img.alt; $('zoom').showModal();
+  });
+  $('zoomclose').addEventListener('click', () => $('zoom').close());
+  $('zoom').addEventListener('click', e => { if (e.target === $('zoom')) $('zoom').close(); });
   $('restart').addEventListener('click', restart);
   $('time').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;

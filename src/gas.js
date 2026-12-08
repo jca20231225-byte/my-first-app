@@ -85,7 +85,7 @@ function checkScenario() {
   var problems = Engine.check(scn);
   var audio = Engine.missingAudio(scn);
   var body = problems.length ? problems.join('\n') : 'シナリオはこのまま動かせます。';
-  if (audio.length) body += '\n\n【まだURLが入っていない音声（' + audio.length + '件）】\n字幕の文字で代わりに送ります。\n' + audio.join('\n');
+  if (audio.length) body += '\n\n【まだURLが入っていない音声・画像（' + audio.length + '件）】\n代わりに文字で送ります。\n' + audio.join('\n');
   SpreadsheetApp.getUi().alert(
     problems.length ? '見直したほうがよい点（' + problems.length + '件）' : '問題は見つかりませんでした',
     body, SpreadsheetApp.getUi().ButtonSet.OK);
@@ -201,6 +201,8 @@ function toLine_(scn, msgs, quick) {
   var out = msgs.map(function (m) {
     var msg;
     if (m.image) msg = { type: 'image', originalContentUrl: Engine.directUrl(m.image), previewImageUrl: Engine.directUrl(m.image) };
+    else if (m.img && /^https:\/\//.test(m.img.url)) msg = { type: 'image', originalContentUrl: Engine.directUrl(m.img.url), previewImageUrl: Engine.directUrl(m.img.url) };
+    else if (m.img) msg = { type: 'text', text: String(m.text || '（画像）').slice(0, 5000) };
     else if (m.audio && /^https:\/\//.test(m.audio.url)) msg = { type: 'audio', originalContentUrl: Engine.directUrl(m.audio.url), duration: Math.round(m.audio.sec * 1000) };
     else if (m.audio) msg = { type: 'text', text: (m.audio.kind === '音声' ? '（ボイスメッセージ）\n' : '（') + m.text + (m.audio.kind === '音声' ? '' : '）') };
     else msg = { type: 'text', text: String(m.text).slice(0, 5000) };
