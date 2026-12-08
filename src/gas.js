@@ -59,7 +59,7 @@ function writeSample_(ss) {
   scenes.setColumnWidth(3, 380);
   scenes.setColumnWidth(4, 260);
   scenes.setColumnWidth(12, 300);
-  var waits = SpreadsheetApp.newDataValidation().requireValueInList(['ボタン', '答え', '選択', '終わり'], true).build();
+  var waits = SpreadsheetApp.newDataValidation().requireValueInList(['ボタン', '答え', '選択', '入力', '終わり'], true).build();
   scenes.getRange(2, 6, 200, 1).setDataValidation(waits);
   ss.getSheetByName(SHEET.settings).setColumnWidths(1, 3, 260);
   ss.getSheetByName(SHEET.characters).setColumnWidths(1, 3, 260);

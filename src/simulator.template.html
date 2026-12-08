@@ -37,7 +37,8 @@ h1{font-size:clamp(30px,5vw,48px)}h2{font-size:22px;margin-bottom:10px}
 .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
 .who{font-size:13px;color:var(--sub);margin-bottom:2px}
 .b{background:var(--bubble);padding:9px 13px;border-radius:4px 18px 18px 18px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;box-shadow:0 1px 0 #0001}
-.letter .b{font-family:"Zen Old Mincho",serif;background:light-dark(#fbf3e4,#3a3426);line-height:1.9}
+.narr{align-self:center;max-width:92%;text-align:center;white-space:pre-wrap;font-family:"Zen Old Mincho",serif;font-size:14.5px;line-height:1.8;color:light-dark(#2d3d45,#dfe8ec);background:light-dark(#ffffff80,#00000040);border-radius:12px;padding:8px 14px}
+
 .me{align-self:flex-end;max-width:80%}.me .b{background:var(--me);color:#0d2a1a;border-radius:18px 4px 18px 18px}
 .day{align-self:center;font-size:13px;color:var(--sub);background:light-dark(#fff8,#0004);padding:3px 12px;border-radius:99px}
 .typing .b{color:var(--sub);letter-spacing:2px}
@@ -117,12 +118,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
           <button type="button" data-t="day" aria-pressed="false">昼</button>
           <button type="button" data-t="night" aria-pressed="false">夜</button>
         </div>
-        <p style="margin-top:6px">海を見るシーンは、夕方より前と後で文章が変わります。</p>
+        <p style="margin-top:6px">最後の選択の場面は、夕方より前と後で文章が変わります。</p>
       </div>
       <div>
         <h3>翌日のメッセージ</h3>
-        <button class="act hot" id="nextday" type="button" disabled>翌日の朝へ進む</button>
-        <p style="margin-top:6px" id="nextnote">エンディングを迎えると、翌日にミナから最後のメッセージが届きます。</p>
+        <button class="act hot" id="nextday" type="button" disabled>翌日の夕方へ進む</button>
+        <p style="margin-top:6px" id="nextnote">エンディングを迎えると、翌日の夕方に最後のメッセージが届きます。</p>
       </div>
       <button class="act" id="restart" type="button">はじめから遊ぶ</button>
       <div class="state" id="state"></div>
@@ -145,7 +146,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
 {
   const scn = Engine.parseScenario(SAMPLE_SCENARIO);
   const ACCOUNT = '南港ラブストーリー';
-  const COLORS = {'？？？':'#5b6b78','ミナ':'#d9707a','ワタル（1997）':'#3f7f8f'};
+  const COLORS = {'？？？':'#5b6b78','カオル（1997）':'#d9707a','アキラとカオル':'#3f7f8f','カオル':'#b8606a'};
+  const NARRATOR = '2027年 南港';
   const $ = id => document.getElementById(id);
   const log = $('log'), quick = $('quick');
   let state = null, timeMode = 'now', busy = false, offset = 0;
@@ -166,10 +168,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   function bubble(m) {
     const name = m.speaker || ACCOUNT;
     const el = document.createElement('div');
-    el.className = 'msg' + (name === 'ワタル（1997）' ? ' letter' : '');
+    if (name === NARRATOR) { el.className = 'narr'; el.textContent = m.text; return el; }
+    el.className = 'msg';
     el.innerHTML = '<div class="av" style="background:' + (COLORS[name] || '#ef8b6f') + '">' + esc(name.charAt(0)) + '</div>' +
       '<div><div class="who">' + esc(name) + '</div><div class="b">' + esc(m.text || '（画像）') + '</div></div>';
-    if (m.speaker && m.speaker !== 'ワタル（1997）' && m.speaker !== ACCOUNT) $('title').textContent = m.speaker;
+    if (m.speaker && m.speaker !== ACCOUNT) $('title').textContent = m.speaker;
     return el;
   }
   function add(el) { log.appendChild(el); log.scrollTop = log.scrollHeight; }
@@ -202,7 +205,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
     clock();
     const p = state && state.pending;
     $('nextday').disabled = !p || busy;
-    $('nextnote').textContent = p ? 'エンディングを迎えました。翌日の朝、ミナから最後のメッセージが届きます。' : 'エンディングを迎えると、翌日にミナから最後のメッセージが届きます。';
+    $('nextnote').textContent = p ? 'エンディングを迎えました。翌日の夕方、最後のメッセージが届きます。' : 'エンディングを迎えると、翌日の夕方に最後のメッセージが届きます。';
     const sc = state ? state.scene : '―';
     $('state').innerHTML = '今のシーン：<b>' + esc(sc) + '</b><br>選んだ選択肢：<b>' + esc(state && state.choices.length ? state.choices.join(' / ') : 'まだなし') + '</b>';
   }
@@ -226,7 +229,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
     if (!state || !state.pending || busy) return;
     offset += DAY;
     const res = Engine.due(scn, state, state.pending.at);
-    state = res.state; note('翌日 10:00'); show(res);
+    state = res.state; note('翌日 ' + scn.settings['翌日メッセージの時刻'] + ':00'); show(res);
   });
   setInterval(clock, 30000);
   restart();

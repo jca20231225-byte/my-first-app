@@ -5,9 +5,9 @@ const scn = Engine.parseScenario(require('../src/scenario.js'));
 
 assert.deepStrictEqual(Engine.check(scn), [], 'シナリオに問題がある');
 
-const NOON = Date.UTC(2027, 11, 24, 3);   // 日本時間 12:00
-const NIGHT = Date.UTC(2027, 11, 24, 10); // 日本時間 19:00
-function play(inputs, now) {
+const NOON = Date.UTC(2027, 7, 31, 3);   // 日本時間 12:00
+const NIGHT = Date.UTC(2027, 7, 31, 10); // 日本時間 19:00
+function play(inputs, now = NOON) {
   let state = null, last;
   for (const t of inputs) {
     last = Engine.handle(scn, state, t === 'follow' ? { type: 'follow' } : { type: 'text', text: t }, now);
@@ -16,49 +16,80 @@ function play(inputs, now) {
   }
   return last;
 }
+const all = r => r.messages.map(m => m.text).join('\n');
 
-let r = play(['follow'], NOON);
+let r = play(['follow']);
 assert.strictEqual(r.state.scene, 'start');
-assert.deepStrictEqual(r.quickReplies, ['ATCにいます']);
+assert.deepStrictEqual(r.quickReplies, ['ATCにいる']);
 
-r = play(['follow', 'ATCにいます', 'こんにちは'], NOON);
-assert.strictEqual(r.state.scene, 'ch1');
-assert.match(r.messages[0].text, /ちがう気がします/);
+// 名前を覚えて呼ぶ
+r = play(['follow', 'ATCにいる', '2027年（令和9年）', 'ハル']);
+assert.strictEqual(r.state.vars['名前'], 'ハル');
+assert.match(r.messages[0].text, /^ハル、やね。/);
+assert.strictEqual(r.messages[0].speaker, 'カオル（1997）');
 
-r = play(['follow', 'ATCにいます', 'ヒント'], NOON);
-assert.match(r.messages[0].text, /音/);
+const P = ['follow', 'ATCにいる', '2027年（令和9年）', 'ハル'];
+// 惜しい誤答には専用の返事
+r = play([...P, 'いしてる']);
+assert.match(all(r), /惜しい/);
+r = play([...P, 'こんにちは']);
+assert.match(all(r), /ちゃうと思う/);
+r = play([...P, 'ヒント']);
+assert.match(all(r), /英語/);
 
-// 表記ゆれ：カタカナ・全角・空白
-r = play(['follow', 'ATCにいます', 'アイシテル', '１２/２４', '通路に着いた', ' アシタ '], NOON);
-assert.strictEqual(r.state.scene, 'ch5');
-assert.match(r.messages[2].text, /夕日が沈みます/);
+// 6問：表記ゆれ（カタカナ・全角・小さい字）
+const Q = [...P, 'アイシテル', '１００', 'いかないで', 'ベンチに着いた'];
+r = play([...Q, 'なたみけろ']);
+assert.match(all(r), /意味わからへん/);
+r = play([...Q, 'ユウヒマデ', 'ケッコンシヨウ']);
+assert.strictEqual(r.state.scene, 'q6');
+assert.match(all(r), /まだ明るい/);
+assert.deepStrictEqual(r.quickReplies, ['「一緒に行く」と伝える', '「ここで待つ」と伝える']);
+r = play([...Q, 'ゆうひまで', 'けつこんしょう'], NIGHT);
+assert.match(all(r), /もう暗い/);
 
-r = play(['follow', 'ATCにいます', 'あいしてる', '1224', '通路に着いた', 'あした'], NIGHT);
-assert.match(r.messages[2].text, /暗くなりました/);
-
-const toA = ['follow', 'ATCにいます', 'あいしてる', '12月24日', '通路に着いた', 'あした', '海を見た'];
-r = play(toA, NOON);
-assert.deepStrictEqual(r.quickReplies, ['ミナに手紙を渡す', '手紙を海に返す']);
-assert.strictEqual(r.messages[2].speaker, 'ミナ');
-
-r = play([...toA, 'ミナに手紙を渡す'], NOON);
+const toChoice = [...Q, '夕日まで', '結婚しよう'];
+// ルートA
+r = play([...toChoice, '「一緒に行く」と伝える', '14106']);
+assert.match(all(r), /逆や/);
+r = play([...toChoice, '「一緒に行く」と伝える', 'あいしてる']);
+assert.match(all(r), /数字しか/);
+r = play([...toChoice, '「一緒に行く」と伝える', '60141']);
 assert.strictEqual(r.state.scene, 'end_a');
-assert.ok(r.state.finished);
-assert.match(r.messages[4].text, /まだ、あなたを待っている/);
-// 翌日メッセージ：翌日の10時（日本時間）
-assert.strictEqual(r.state.pending.at, Date.UTC(2027, 11, 25, 1));
-assert.strictEqual(Engine.due(scn, r.state, Date.UTC(2027, 11, 25, 0)), null);
-const d = Engine.due(scn, r.state, Date.UTC(2027, 11, 25, 1, 5));
-assert.strictEqual(d.messages.length, 3);
+assert.match(all(r), /ハル。ほんまに、ありがとう/);
+assert.deepStrictEqual(r.quickReplies, ['うん、待ってる', 'ここまでで大丈夫']);
+// 翌日の連絡を断った人には送らない
+r = play([...toChoice, '「一緒に行く」と伝える', '60141', 'ここまでで大丈夫']);
+assert.ok(r.state.finished && !r.state.pending);
+r = play([...toChoice, '「一緒に行く」と伝える', '60141', 'うん、待ってる']);
+assert.match(r.messages.at(-1).text, /あの日、南港で/);
+// 翌日メッセージ：翌日18時（日本時間）、名前入り
+assert.strictEqual(r.state.pending.at, Date.UTC(2027, 8, 1, 9));
+assert.strictEqual(r.state.scene, 'end_a_fin');
+assert.strictEqual(Engine.due(scn, r.state, Date.UTC(2027, 8, 1, 8)), null);
+let d = Engine.due(scn, r.state, Date.UTC(2027, 8, 1, 9, 5));
+assert.strictEqual(d.messages[0].speaker, 'アキラとカオル');
+assert.match(d.messages.at(-1).text, /ハルさん/);
 assert.strictEqual(d.state.pending, null);
 
-r = play([...toA, '手紙を海に返す', 'もう一回'], NOON);
-assert.match(r.messages[0].text, /もう終わりました/);
-assert.deepStrictEqual(r.quickReplies, ['はじめから']);
-assert.deepStrictEqual(r.state.choices, ['ch6:手紙を海に返す']);
+// ルートB
+r = play([...toChoice, '「ここで待つ」と伝える', '71434493']);
+assert.match(all(r), /逆や/);
+r = play([...toChoice, '「ここで待つ」と伝える', '93444371']);
+assert.match(all(r), /数字ごと逆さ/);
+r = play([...toChoice, '「ここで待つ」と伝える', '39443417']);
+assert.strictEqual(r.state.scene, 'end_b');
+r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'うん、待ってる']);
+assert.deepStrictEqual(r.state.choices, ['q6:「ここで待つ」と伝える', 'end_b:うん、待ってる']);
+d = Engine.due(scn, r.state, r.state.pending.at);
+assert.strictEqual(d.messages[0].speaker, 'カオル');
 
-r = play([...toA, '手紙を海に返す', 'はじめから'], NOON);
+// 終わったあと：ランダムな返事と「はじめから」
+r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'うん、待ってる', 'もしもし']);
+assert.deepStrictEqual(r.quickReplies, ['はじめから']);
+assert.ok(['……（電波が届かへんみたい）', 'この番号は、現在使われておりません。', '0840', '……'].includes(r.messages[0].text));
+r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'うん、待ってる', 'はじめから']);
 assert.strictEqual(r.state.scene, 'start');
-assert.ok(!r.state.finished);
+assert.deepStrictEqual(r.state.vars, {});
 
 console.log('すべてのテストに合格しました');

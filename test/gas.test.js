@@ -47,12 +47,11 @@ const say = t => post({ type: 'message', message: { type: 'text', text: t } });
 post({ type: 'follow' });
 let last = sent.at(-1).body.messages;
 assert.strictEqual(last[0].sender.name, '？？？');
-assert.strictEqual(last.at(-1).quickReply.items[0].action.text, 'ATCにいます');
-['ATCにいます', 'あいしてる', '1224', '通路に着いた', 'あした', '海を見た', 'ミナに手紙を渡す'].forEach(say);
+assert.strictEqual(last.at(-1).quickReply.items[0].action.text, 'ATCにいる');
+['ATCにいる', '2027年（令和9年）', 'ハル', 'あいしてる', '100', 'いかないで', 'ベンチに着いた', 'ゆうひまで', 'けっこんしよう', '「一緒に行く」と伝える', '60141', 'うん、待ってる'].forEach(say);
 last = sent.at(-1).body.messages;
-assert.strictEqual(last.length, 5);
-assert.match(last[4].text, /END/);
-assert.strictEqual(sheets['プレイヤー'].d[1][1], 'end_a');
+assert.match(last.at(-1).text, /END/);
+assert.strictEqual(sheets['プレイヤー'].d[1][1], 'end_a_fin');
 assert.strictEqual(sheets['プレイヤー'].d.length, 2);
 
 // 翌日メッセージ：時刻を過ぎたら push で1回だけ届く
@@ -63,5 +62,5 @@ vm.runInContext('Date.now = realNow', ctx);
 const pushes = sent.filter(s => s.url.endsWith('/push'));
 assert.strictEqual(pushes.length, 1);
 assert.strictEqual(pushes[0].body.to, 'U1');
-assert.strictEqual(pushes[0].body.messages[0].sender.name, 'ミナ');
+assert.strictEqual(pushes[0].body.messages[0].sender.name, 'アキラとカオル');
 console.log('LINE 用プログラムのテストに合格しました（送信 ' + sent.length + ' 回）');

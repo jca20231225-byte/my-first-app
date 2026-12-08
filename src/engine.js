@@ -12,7 +12,7 @@ var Engine = (function () {
     image: '画像URL', wait: '待ち方', answers: '正解', next: '次のシーン', hint: 'ヒント',
     wrong: '不正解のとき', buttons: 'ボタン・選択肢', nextDay: '翌日メッセージ', nextDaySpeaker: '翌日の話し手'
   };
-  var WAITS = ['ボタン', '答え', '選択', '終わり'];
+  var WAITS = ['ボタン', '答え', '選択', '入力', '終わり'];
 
   var DEFAULT_SETTINGS = {
     '最初のシーン': 'start',
@@ -25,6 +25,7 @@ var Engine = (function () {
     '不正解のとき（共通）': '……ちがうみたいです。もう一度、考えてみてもらえますか。',
     'ボタンを待つとき': '準備ができたら、下のボタンを押してください。',
     '選択を待つとき': '下の選択肢から、ひとつ選んでください。',
+    '入力を待つとき': '文字で送ってください。',
     '物語が終わったあと': 'この物語は、もう終わりました。もう一度はじめから体験するときは「はじめから」と送ってください。'
   };
 
@@ -45,7 +46,7 @@ var Engine = (function () {
   function parseBubbles(text, defaultSpeaker) {
     if (!text) return [];
     return text.replace(/\r\n?/g, '\n').split(/\n[ \t　]*\n/).map(function (b) {
-      b = b.replace(/^\s+|\s+$/g, '');
+      b = b.replace(/^[ \t\n]+|\s+$/g, ''); // 行頭の全角スペースは表のそろえに使うので残す
       var speaker = defaultSpeaker;
       var m = b.match(/^【([^】]+)】\s*/);
       if (m) { speaker = m[1].trim(); b = b.slice(m[0].length); }
@@ -65,6 +66,17 @@ var Engine = (function () {
     });
   }
 
+  // 不正解のとき：「答え → 返事」の行は、その答えのときだけの返事。それ以外の行はふだんの返事
+  function parseWrong(s) {
+    var special = {}, plain = [];
+    str(s).replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+      var i = line.indexOf('→');
+      if (i > 0) special[normalize(line.slice(0, i))] = str(line.slice(i + 1));
+      else plain.push(line);
+    });
+    return { text: str(plain.join('\n')), special: special };
+  }
+
   function parseScenario(data) {
     var scenes = {}, order = [];
     rowsToObjects(data.scenes).forEach(function (r) {
@@ -82,7 +94,8 @@ var Engine = (function () {
         answers: splitList(r[SCENE_COLUMNS.answers]),
         next: r[SCENE_COLUMNS.next],
         hint: r[SCENE_COLUMNS.hint],
-        wrong: r[SCENE_COLUMNS.wrong],
+        wrong: parseWrong(r[SCENE_COLUMNS.wrong]),
+        variable: wait === '入力' ? (splitList(r[SCENE_COLUMNS.answers])[0] || '名前') : '',
         choices: wait === '選択' ? parseChoices(r[SCENE_COLUMNS.buttons]) : [],
         button: wait === 'ボタン' ? (str(r[SCENE_COLUMNS.buttons]).split('\n')[0] || '次へ') : '',
         nextDay: parseBubbles(r[SCENE_COLUMNS.nextDay], r[SCENE_COLUMNS.nextDaySpeaker] || speaker)
@@ -107,6 +120,8 @@ var Engine = (function () {
     if (s.normalize) s = s.normalize('NFKC');
     s = s.toLowerCase().replace(/[ァ-ヶ]/g, function (c) {
       return String.fromCharCode(c.charCodeAt(0) - 0x60);
+    }).replace(/[ぁぃぅぇぉっゃゅょゎ]/g, function (c) {
+      return String.fromCharCode(c.charCodeAt(0) + 1); // 小さい字を大きい字に（っ→つ など）
     });
     return s.replace(/[\s、。，．,.!！?？・「」『』（）()\/／:：~〜…\-]/g, '');
   }
@@ -126,10 +141,17 @@ var Engine = (function () {
   }
 
   function newState(now) {
-    return { scene: '', choices: [], startedAt: now, updatedAt: now, finished: false, pending: null };
+    return { scene: '', choices: [], vars: {}, startedAt: now, updatedAt: now, finished: false, pending: null };
   }
 
   function sys(text) { return { speaker: '', text: text }; }
+
+  // {名前} のような書き方を、プレイヤーが入力した内容に置き換える
+  function fill(text, state) {
+    var vars = (state && state.vars) || {};
+    return String(text).replace(/\{([^{}]+)\}/g, function (m, k) { return vars[k] || 'あなた'; });
+  }
+  function say(state, speaker, text) { return { speaker: speaker, text: fill(text, state) }; }
 
   function quickFor(scene) {
     if (!scene) return [];
@@ -147,7 +169,7 @@ var Engine = (function () {
     state.scene = id;
     var bubbles = scene.nightBubbles.length && isNight(scn, now) ? scene.nightBubbles : scene.bubbles;
     if (scene.image) out.push({ speaker: scene.speaker, image: scene.image });
-    bubbles.forEach(function (b) { out.push({ speaker: b.speaker, text: b.text }); });
+    bubbles.forEach(function (b) { out.push(say(state, b.speaker, b.text)); });
     if (scene.wait === '終わり') {
       state.finished = true;
       if (scene.nextDay.length) state.pending = { at: nextDayAt(scn, now), scene: id };
@@ -181,12 +203,14 @@ var Engine = (function () {
     } else {
       state = JSON.parse(JSON.stringify(state));
       var cur = scn.scenes[state.scene];
+      if (!state.vars) state.vars = {};
       if (state.finished || !cur) {
-        out.push(sys(scn.settings['物語が終わったあと']));
+        var after = str(scn.settings['物語が終わったあと']).split('\n').map(str).filter(Boolean);
+        out.push(sys(after[Math.floor(Math.random() * after.length)] || ''));
         return finish(state, out, [scn.settings['はじめからの合言葉']], now);
       }
       if (n && n === normalize(scn.settings['ヒントの合言葉'])) {
-        out.push(cur.hint ? { speaker: cur.speaker, text: cur.hint } : sys(scn.settings['ヒントがないとき']));
+        out.push(cur.hint ? say(state, cur.speaker, cur.hint) : sys(scn.settings['ヒントがないとき']));
         scene = cur;
       } else if (cur.wait === 'ボタン') {
         if (n && n === normalize(cur.button)) scene = enter(scn, state, cur.next, now, out);
@@ -194,7 +218,12 @@ var Engine = (function () {
       } else if (cur.wait === '答え') {
         var ok = cur.answers.some(function (a) { return normalize(a) === n; });
         if (ok && n) scene = enter(scn, state, cur.next, now, out);
-        else { out.push({ speaker: cur.speaker, text: cur.wrong || scn.settings['不正解のとき（共通）'] }); scene = cur; }
+        else { out.push(say(state, cur.speaker, cur.wrong.special[n] || cur.wrong.text || scn.settings['不正解のとき（共通）'])); scene = cur; }
+      } else if (cur.wait === '入力') {
+        if (n) {
+          state.vars[cur.variable] = text.slice(0, 12);
+          scene = enter(scn, state, cur.next, now, out);
+        } else { out.push(sys(scn.settings['入力を待つとき'])); scene = cur; }
       } else if (cur.wait === '選択') {
         var pick = cur.choices.filter(function (c) { return normalize(c.label) === n; })[0];
         if (pick && n) {
@@ -217,7 +246,7 @@ var Engine = (function () {
     var scene = scn.scenes[state.pending.scene];
     state = JSON.parse(JSON.stringify(state));
     state.pending = null;
-    var msgs = scene ? scene.nextDay.map(function (b) { return { speaker: b.speaker, text: b.text }; }) : [];
+    var msgs = scene ? scene.nextDay.map(function (b) { return say(state, b.speaker, b.text); }) : [];
     return { state: state, messages: pack(msgs) };
   }
 
@@ -237,7 +266,7 @@ var Engine = (function () {
           if (b.speaker && !scn.characters[b.speaker]) add(id, '話し手「' + b.speaker + '」が「登場人物」の表にいません');
         });
       });
-      if ((s.wait === 'ボタン' || s.wait === '答え') && !scn.scenes[s.next]) add(id, '次のシーン「' + s.next + '」が見つかりません');
+      if ((s.wait === 'ボタン' || s.wait === '答え' || s.wait === '入力') && !scn.scenes[s.next]) add(id, '次のシーン「' + s.next + '」が見つかりません');
       if (s.wait === '答え' && !s.answers.length) add(id, '正解が空です');
       if (s.wait === 'ボタン' && s.button.length > 20) add(id, 'ボタンの文字は20文字までです');
       if (s.wait === '選択') {
