@@ -1,0 +1,14 @@
+// 配布用ファイルを作る：node build.js
+//   dist/コード.gs         … Google Apps Script に貼り付ける1ファイル
+//   dist/simulator.html   … ブラウザで遊べる試作版
+const fs = require('fs');
+const read = f => fs.readFileSync(__dirname + '/src/' + f, 'utf8');
+const engine = read('engine.js'), scenario = read('scenario.js');
+fs.mkdirSync(__dirname + '/dist', { recursive: true });
+fs.writeFileSync(__dirname + '/dist/コード.gs',
+  '// このファイルは build.js で自動生成されています。中身をすべてコピーして Apps Script に貼り付けてください。\n\n' +
+  [engine, scenario, read('gas.js')].join('\n\n'));
+const html = read('simulator.template.html')
+  .replace('/*ENGINE*/', () => engine).replace('/*SCENARIO*/', () => scenario);
+fs.writeFileSync(__dirname + '/dist/simulator.html', html);
+console.log('dist/ を作成しました');

@@ -1,0 +1,67 @@
+// Google のサービスを簡易的にまねて、LINE 用プログラム（dist/コード.gs）の流れを確かめるテスト
+const vm = require('vm'), fs = require('fs'), assert = require('assert');
+function Sheet(name) { this.name = name; this.d = []; }
+Sheet.prototype = {
+  getName() { return this.name; }, getLastRow() { return this.d.length; },
+  appendRow(r) { this.d.push(r.slice()); },
+  clear() { this.d = []; },
+  getDataRange() { const s = this; return { getDisplayValues: () => s.d.map(r => r.map(v => String(v))) }; },
+  getRange(r, c, nr = 1, nc = 1) {
+    const s = this;
+    const rng = {
+      getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => (s.d[r - 1 + i] || [])[c - 1 + j] ?? '')),
+      getValue: () => rng.getValues()[0][0],
+      setValues(v) { v.forEach((row, i) => { s.d[r - 1 + i] = s.d[r - 1 + i] || []; row.forEach((x, j) => s.d[r - 1 + i][c - 1 + j] = x); }); return rng; },
+      setWrap: () => rng, setVerticalAlignment: () => rng, setFontWeight: () => rng, setBackground: () => rng, setFontColor: () => rng, setDataValidation: () => rng
+    };
+    return rng;
+  },
+  setFrozenRows() {}, setColumnWidths() {}, setColumnWidth() {}, deleteRows(a, n) { this.d.splice(a - 1, n); }
+};
+const sheets = { 'シート1': new Sheet('シート1') };
+const ss = {
+  getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = new Sheet(n)),
+  getSheets: () => Object.values(sheets), deleteSheet: s => delete sheets[s.getName()]
+};
+const sent = [], props = {};
+const ui = { alert: () => 'YES', Button: { YES: 'YES', CANCEL: 'C', CLOSE: 'X' }, ButtonSet: {} };
+const ctx = {
+  console,
+  SpreadsheetApp: { getActive: () => ss, getUi: () => ui, newDataValidation: () => ({ requireValueInList() { return this; }, build() {} }) },
+  ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) },
+  PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k], setProperty: (k, v) => props[k] = v }) },
+  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  UrlFetchApp: { fetch: (url, o) => { sent.push({ url, body: JSON.parse(o.payload) }); return { getResponseCode: () => 200 }; } },
+  Utilities: { formatDate: d => d.toISOString() },
+  ContentService: { createTextOutput: t => t }
+};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(__dirname + '/../dist/コード.gs', 'utf8'), ctx);
+
+ctx.setup();
+assert.ok(!sheets['シート1'] && sheets['シーン'] && sheets['プレイヤー']);
+props.LINE_TOKEN = 'dummy';
+const post = ev => ctx.doPost({ postData: { contents: JSON.stringify({ events: [Object.assign({ source: { userId: 'U1' }, replyToken: 'r' }, ev)] }) } });
+const say = t => post({ type: 'message', message: { type: 'text', text: t } });
+
+post({ type: 'follow' });
+let last = sent.at(-1).body.messages;
+assert.strictEqual(last[0].sender.name, '？？？');
+assert.strictEqual(last.at(-1).quickReply.items[0].action.text, 'ATCにいます');
+['ATCにいます', 'あいしてる', '1224', '通路に着いた', 'あした', '海を見た', 'ミナに手紙を渡す'].forEach(say);
+last = sent.at(-1).body.messages;
+assert.strictEqual(last.length, 5);
+assert.match(last[4].text, /END/);
+assert.strictEqual(sheets['プレイヤー'].d[1][1], 'end_a');
+assert.strictEqual(sheets['プレイヤー'].d.length, 2);
+
+// 翌日メッセージ：時刻を過ぎたら push で1回だけ届く
+const state = JSON.parse(sheets['プレイヤー'].d[1][6]);
+vm.runInContext('var realNow = Date.now; Date.now = function () { return ' + (state.pending.at + 1000) + '; }', ctx);
+ctx.sendScheduled(); ctx.sendScheduled();
+vm.runInContext('Date.now = realNow', ctx);
+const pushes = sent.filter(s => s.url.endsWith('/push'));
+assert.strictEqual(pushes.length, 1);
+assert.strictEqual(pushes[0].body.to, 'U1');
+assert.strictEqual(pushes[0].body.messages[0].sender.name, 'ミナ');
+console.log('LINE 用プログラムのテストに合格しました（送信 ' + sent.length + ' 回）');

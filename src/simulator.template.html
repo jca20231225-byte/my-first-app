@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>南港ラブストーリー 試作版</title>
+<meta name="claude:search" content="LINEで遊ぶ物語型の謎解きゲームを、ブラウザで試せる試作版です。スマートフォンのトーク画面の形で、謎の人物からのメッセージに答えを送りながら物語を進めます。夕暮れの港を描いた背景の上に、チャット画面と、時間帯の切り替えや翌日メッセージの確認ボタンが並びます。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 切なく静か。説明は少なく、物語の邪魔をしない
+   IDEA: 夕暮れの南港の海辺で、手元のスマホに知らない人からトークが届く
+   PICTURE: 港の夕景（海・夕日・建物の影）の上に浮かぶスマホのトーク画面。これ自体が遊べる
+   COLOUR and TYPE: 夕焼けの珊瑚色・海の深い青緑・薄桃。見出しは Zen Old Mincho、本文は Zen Kaku Gothic New
+   LAYOUT: 小さな見出し → 夕景の帯にスマホ（広い画面では右に操作パネル） → 遊び方 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f6ece6,#0d1d26);--ink:light-dark(#1d2a31,#efe4dd);--sub:light-dark(#5d6b72,#a9b6bb);
+  --sea:#123a4a;--coral:#ef8b6f;--rose:#f3c7b6;--chat:light-dark(#cfdbe2,#1c3341);--bubble:light-dark(#fff,#2b4554);
+  --me:#a6e3a1;--card:light-dark(#fffaf7,#132a35);--line:light-dark(#e3d3ca,#26404d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Zen Old Mincho",serif;font-weight:700;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,5vw,48px)}h2{font-size:22px;margin-bottom:10px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.top p{margin:8px 0 0;color:var(--sub)}
+.stage{position:relative;padding:clamp(20px,4vw,48px) max(5vw,16px);background:linear-gradient(#f2a37f 0%,#e97f6c 30%,#8d5b78 58%,#123a4a 58.2%,#0d2a37 100%);overflow:hidden}
+.stage>svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.wrap{position:relative;display:grid;grid-template-columns:minmax(0,390px) minmax(0,320px);gap:32px;justify-content:center;align-items:start}
+.phone{background:#0b0f12;border-radius:36px;padding:12px;box-shadow:0 30px 60px -20px #0009}
+.screen{border-radius:26px;overflow:hidden;display:flex;flex-direction:column;height:min(720px,80vh);min-height:520px;background:var(--chat)}
+.bar{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--card);border-bottom:1px solid var(--line);font-weight:700}
+.bar small{font-weight:400;color:var(--sub);margin-left:auto;font-size:13px}
+.log{flex:1;overflow-y:auto;padding:16px 12px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.msg{display:grid;grid-template-columns:38px minmax(0,1fr);gap:8px;align-items:start;max-width:88%}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
+.who{font-size:13px;color:var(--sub);margin-bottom:2px}
+.b{background:var(--bubble);padding:9px 13px;border-radius:4px 18px 18px 18px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;box-shadow:0 1px 0 #0001}
+.letter .b{font-family:"Zen Old Mincho",serif;background:light-dark(#fbf3e4,#3a3426);line-height:1.9}
+.me{align-self:flex-end;max-width:80%}.me .b{background:var(--me);color:#0d2a1a;border-radius:18px 4px 18px 18px}
+.day{align-self:center;font-size:13px;color:var(--sub);background:light-dark(#fff8,#0004);padding:3px 12px;border-radius:99px}
+.typing .b{color:var(--sub);letter-spacing:2px}
+.quick{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 0}
+.quick button{flex:none;border:1.5px solid #2fae4f;color:light-dark(#1f7a38,#8fe0a4);background:var(--card);border-radius:99px;padding:8px 16px;font:inherit;font-size:15px;min-height:40px;cursor:pointer}
+form{display:flex;gap:8px;padding:10px 12px 14px;background:var(--card)}
+input{flex:1;font:inherit;font-size:16px;padding:10px 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.send{border:0;background:#06c755;color:#fff;font:inherit;font-weight:700;border-radius:99px;padding:0 18px;min-height:44px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.panel{background:var(--card);border-radius:20px;padding:20px;display:grid;gap:18px;box-shadow:0 20px 40px -24px #0008}
+.panel h3{margin:0 0 6px;font-size:15px}
+.panel p{margin:0;font-size:14px;color:var(--sub)}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sea);color:#fff}
+.act{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.act.hot{background:var(--coral);border-color:var(--coral);color:#2a1410;font-weight:700}
+.act:disabled{opacity:.45;cursor:default}
+.state{font-size:13px;color:var(--sub);line-height:1.7}
+.state b{color:var(--ink)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px;max-width:1240px;margin:0 auto}
+.how p{margin:0;color:var(--sub)}
+.note{font-size:13px;color:var(--sub);max-width:1240px;margin:20px auto 0}
+@media(max-width:780px){.wrap{grid-template-columns:minmax(0,420px)}.screen{height:70vh}}
+@media(prefers-reduced-motion:reduce){.log{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1>南港ラブストーリー 1997</h1>
+  <p>― あなたが迷い込んだのは、誰かの忘れられない恋だった。</p>
+</header>
+
+<section class="stage">
+  <svg class="scene" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <radialGradient id="sun"><stop offset="0" stop-color="#fff1c9"/><stop offset=".5" stop-color="#ffc98a"/><stop offset="1" stop-color="#ffc98a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="glint" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffd9a8" stop-opacity=".8"/><stop offset="1" stop-color="#ffd9a8" stop-opacity="0"/></linearGradient>
+    </defs>
+    <circle cx="880" cy="330" r="160" fill="url(#sun)"/>
+    <circle cx="880" cy="340" r="46" fill="#fff0d0"/>
+    <g fill="#5d3b57" opacity=".85">
+      <rect x="60" y="230" width="220" height="120"/><rect x="90" y="190" width="160" height="40"/>
+      <rect x="300" y="270" width="340" height="80"/><rect x="330" y="250" width="280" height="20"/>
+      <rect x="1040" y="280" width="160" height="70"/>
+    </g>
+    <g fill="#ffd9a8" opacity=".55">
+      <rect x="110" y="250" width="12" height="8"/><rect x="140" y="250" width="12" height="8"/><rect x="200" y="280" width="12" height="8"/>
+      <rect x="360" y="290" width="12" height="8"/><rect x="520" y="300" width="12" height="8"/>
+    </g>
+    <path d="M700 336h120l-14 14H712z" fill="#3c2a40"/><rect x="745" y="318" width="26" height="18" fill="#3c2a40"/>
+    <rect x="852" y="350" width="56" height="250" fill="url(#glint)"/>
+    <g stroke="#ffffff" stroke-opacity=".18" stroke-width="2">
+      <path d="M40 420h180M300 470h260M640 430h120M960 500h200M120 540h300"/>
+    </g>
+    <g transform="translate(120 470)" fill="#09202a"><rect x="0" y="0" width="150" height="10" rx="3"/><rect x="12" y="10" width="8" height="34"/><rect x="130" y="10" width="8" height="34"/><rect x="0" y="-36" width="150" height="9" rx="3"/></g>
+  </svg>
+
+  <div class="wrap">
+    <div class="phone">
+      <div class="screen">
+        <div class="bar"><span id="title">？？？</span><small id="clock"></small></div>
+        <div class="log" id="log" aria-live="polite"></div>
+        <div class="quick" id="quick"></div>
+        <form id="form">
+          <input id="text" autocomplete="off" placeholder="メッセージを入力" aria-label="メッセージ">
+          <button class="send" type="submit">送信</button>
+        </form>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div>
+        <h3>時間帯</h3>
+        <div class="seg" id="time">
+          <button type="button" data-t="now" aria-pressed="true">今の時刻</button>
+          <button type="button" data-t="day" aria-pressed="false">昼</button>
+          <button type="button" data-t="night" aria-pressed="false">夜</button>
+        </div>
+        <p style="margin-top:6px">海を見るシーンは、夕方より前と後で文章が変わります。</p>
+      </div>
+      <div>
+        <h3>翌日のメッセージ</h3>
+        <button class="act hot" id="nextday" type="button" disabled>翌日の朝へ進む</button>
+        <p style="margin-top:6px" id="nextnote">エンディングを迎えると、翌日にミナから最後のメッセージが届きます。</p>
+      </div>
+      <button class="act" id="restart" type="button">はじめから遊ぶ</button>
+      <div class="state" id="state"></div>
+    </aside>
+  </div>
+</section>
+
+<section class="band">
+  <div class="how">
+    <div><h2>遊び方</h2><p>下のボタンを押すか、答えを打って送信します。困ったら「ヒント」と送ってください。最初からやり直すときは「はじめから」です。</p></div>
+    <div><h2>本番のLINEとの違い</h2><p>本番では、プレイヤーがLINE公式アカウントを友だち追加すると物語が始まります。翌日のメッセージは実際に次の日の朝に届きます。</p></div>
+    <div><h2>物語を書き換えるには</h2><p>本番ではGoogleスプレッドシートの表を書き換えるだけです。この試作版は、最初に用意した試作シナリオで動いています。</p></div>
+  </div>
+  <p class="note">試作版です。登場人物・出来事はすべて架空のもので、施設内の場所は仮の設定です。</p>
+</section>
+
+<script>/*ENGINE*/</script>
+<script>/*SCENARIO*/</script>
+<script>
+{
+  const scn = Engine.parseScenario(SAMPLE_SCENARIO);
+  const ACCOUNT = '南港ラブストーリー';
+  const COLORS = {'？？？':'#5b6b78','ミナ':'#d9707a','ワタル（1997）':'#3f7f8f'};
+  const $ = id => document.getElementById(id);
+  const log = $('log'), quick = $('quick');
+  let state = null, timeMode = 'now', busy = false, offset = 0;
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const DAY = 86400000;
+  function now() {
+    const real = Date.now() + offset;
+    if (timeMode === 'now') return real;
+    const d = new Date(real + 9 * 3600000);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), timeMode === 'day' ? 3 : 10) + (real % 60000);
+  }
+  function clock() {
+    const d = new Date(now() + 9 * 3600000);
+    $('clock').textContent = d.getUTCHours() + ':' + String(d.getUTCMinutes()).padStart(2, '0') + (Engine.isNight(scn, now()) ? ' 夜' : ' 昼');
+  }
+
+  function bubble(m) {
+    const name = m.speaker || ACCOUNT;
+    const el = document.createElement('div');
+    el.className = 'msg' + (name === 'ワタル（1997）' ? ' letter' : '');
+    el.innerHTML = '<div class="av" style="background:' + (COLORS[name] || '#ef8b6f') + '">' + esc(name.charAt(0)) + '</div>' +
+      '<div><div class="who">' + esc(name) + '</div><div class="b">' + esc(m.text || '（画像）') + '</div></div>';
+    if (m.speaker && m.speaker !== 'ワタル（1997）' && m.speaker !== ACCOUNT) $('title').textContent = m.speaker;
+    return el;
+  }
+  function add(el) { log.appendChild(el); log.scrollTop = log.scrollHeight; }
+  function note(text) { const el = document.createElement('div'); el.className = 'day'; el.textContent = text; add(el); }
+
+  const wait = ms => new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
+  async function show(res) {
+    busy = true; quick.innerHTML = '';
+    for (const m of res.messages) {
+      const t = document.createElement('div'); t.className = 'msg typing';
+      t.innerHTML = '<div class="av" style="background:#9aa7ae">…</div><div><div class="b">・・・</div></div>';
+      add(t); await wait(450 + Math.min(1400, (m.text || '').length * 18)); t.remove();
+      add(bubble(m));
+    }
+    quick.innerHTML = (res.quickReplies || []).map(q => '<button type="button">' + esc(q) + '</button>').join('');
+    busy = false; render();
+  }
+
+  function send(text, kind) {
+    if (busy) return;
+    if (kind !== 'follow') {
+      const el = document.createElement('div'); el.className = 'msg me';
+      el.innerHTML = '<div></div><div><div class="b">' + esc(text) + '</div></div>'; add(el);
+    }
+    const res = Engine.handle(scn, state, kind === 'follow' ? {type:'follow'} : {type:'text', text}, now());
+    state = res.state; show(res);
+  }
+
+  function render() {
+    clock();
+    const p = state && state.pending;
+    $('nextday').disabled = !p || busy;
+    $('nextnote').textContent = p ? 'エンディングを迎えました。翌日の朝、ミナから最後のメッセージが届きます。' : 'エンディングを迎えると、翌日にミナから最後のメッセージが届きます。';
+    const sc = state ? state.scene : '―';
+    $('state').innerHTML = '今のシーン：<b>' + esc(sc) + '</b><br>選んだ選択肢：<b>' + esc(state && state.choices.length ? state.choices.join(' / ') : 'まだなし') + '</b>';
+  }
+
+  function restart() {
+    if (busy) return;
+    log.innerHTML = ''; $('title').textContent = '？？？'; offset = 0; state = null;
+    note('友だち追加しました'); send('', 'follow');
+  }
+
+  $('form').addEventListener('submit', e => { e.preventDefault(); const v = $('text').value.trim(); if (!v || busy) return; $('text').value = ''; send(v); });
+  quick.addEventListener('click', e => { const b = e.target.closest('button'); if (b) send(b.textContent); });
+  $('restart').addEventListener('click', restart);
+  $('time').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    timeMode = b.dataset.t;
+    for (const x of $('time').children) x.setAttribute('aria-pressed', x === b);
+    render();
+  });
+  $('nextday').addEventListener('click', () => {
+    if (!state || !state.pending || busy) return;
+    offset += DAY;
+    const res = Engine.due(scn, state, state.pending.at);
+    state = res.state; note('翌日 10:00'); show(res);
+  });
+  setInterval(clock, 30000);
+  restart();
+}
+</script>
+</body>
+</html>
