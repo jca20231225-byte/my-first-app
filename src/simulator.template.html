@@ -336,7 +336,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-
   }
   // 声のファイル（このページと一緒に置いてある）
   function localVoice(m) {
-    const id = m.audio.kind === '音声' && m.audio.id;
+    const id = m.audio.id;
     return id ? 'voice/' + id + '.mp3' : '';
   }
   log.addEventListener('click', e => { const b = e.target.closest('.play'); if (b) play(sounds[+b.dataset.i], b); });
