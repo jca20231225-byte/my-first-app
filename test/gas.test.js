@@ -57,8 +57,10 @@ assert.deepStrictEqual([imgMsg[0].type, imgMsg[0].originalContentUrl], ['image',
 assert.deepStrictEqual([imgMsg[1].type, imgMsg[1].text], ['text', '表の文字']);
 // 音声ファイルが未設定なら字幕のテキストで送る
 assert.strictEqual(last[0].type, 'text');
-assert.match(last[0].text, /^（ポケベルの受信音/);
-assert.strictEqual(last[0].sender.name, '？？？');
+assert.match(last[0].text, /^（ボイスメッセージ）\n令和9年/);
+assert.strictEqual(last[0].sender.name, '2027年 南港');
+assert.match(last[1].text, /^（ポケベルの受信音/);
+assert.strictEqual(last[1].sender.name, '？？？');
 assert.strictEqual(last.at(-1).quickReply.items[0].action.text, 'ATCにいる');
 ['ATCにいる', '2027年（令和9年）', 'ハル', 'あいしてる', 'どんな晩？', 'うん', '100', '聞かせて', 'うん', 'いかないで', '思い出してみて', 'うん', 'ベンチに着いた', 'ゆうひまで', 'バレンタインの日？', 'うん', 'けっこんしよう', '「一緒に行く」と伝える', '60141'].forEach(say);
 post({ type: 'message', message: { type: 'audio', id: 'm1', duration: 5000 } });
@@ -77,5 +79,5 @@ vm.runInContext('Date.now = realNow', ctx);
 const pushes = sent.filter(s => s.url.endsWith('/push'));
 assert.strictEqual(pushes.length, 1);
 assert.strictEqual(pushes[0].body.to, 'U1');
-assert.strictEqual(pushes[0].body.messages[0].sender.name, 'アキラとカオル');
+assert.strictEqual(pushes[0].body.messages[0].sender.name, 'カオル');
 console.log('LINE 用プログラムのテストに合格しました（送信 ' + sent.length + ' 回）');

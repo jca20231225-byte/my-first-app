@@ -93,12 +93,13 @@ assert.strictEqual(r.state.pending.at, Date.UTC(2027, 8, 1, 9));
 assert.strictEqual(r.state.scene, 'end_a_fin');
 assert.strictEqual(Engine.due(scn, r.state, Date.UTC(2027, 8, 1, 8)), null);
 let d = Engine.due(scn, r.state, Date.UTC(2027, 8, 1, 9, 5));
-assert.strictEqual(d.messages[0].speaker, 'アキラとカオル');
-assert.match(d.messages.at(-2).text, /ハルさんの声も、二人で聞きました/);
+assert.strictEqual(d.messages[0].speaker, 'カオル');
+assert.match(d.messages[0].text, /ハルへ/);
+assert.match(d.messages.at(-2).text, /その人の声に背中を押されて/);
 // 音声：ファイル未設定でも字幕つきで流れる
-assert.deepStrictEqual(d.messages.at(-1).audio, { kind: '音声', sec:73, url: '', id: 'E01' });
-assert.match(d.messages.at(-1).text, /ありがとう/);
-assert.strictEqual(Engine.handle(scn, Engine.handle(scn, null, { type: 'follow' }, NOON).state, { type: 'text', text: '物語をはじめる' }, NOON).messages[0].audio.kind, '効果音');
+assert.deepStrictEqual(d.messages.at(-1).audio, { kind: '音声', sec:75, url: '', id: 'E01' });
+assert.match(d.messages.at(-1).text, /南京錠/);
+assert.strictEqual(Engine.handle(scn, Engine.handle(scn, null, { type: 'follow' }, NOON).state, { type: 'text', text: '物語をはじめる' }, NOON).messages[1].audio.kind, '効果音');
 assert.strictEqual(d.state.pending, null);
 
 // ルートB
@@ -111,8 +112,9 @@ assert.strictEqual(r.state.scene, 'end_b');
 r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'VOICE:3000', 'うん、待ってる']);
 assert.deepStrictEqual(r.state.choices, ['q6:「ここで待つ」と伝える', 'end_b_voice:うん、待ってる']);
 d = Engine.due(scn, r.state, r.state.pending.at);
-assert.strictEqual(d.messages[0].speaker, 'カオル');
-assert.match(d.messages[1].text, /ハルさんの声を思い出しながら/);
+assert.strictEqual(d.messages[0].speaker, '2027年 南港');
+assert.match(d.messages[0].text, /30年後のあなたへ/);
+assert.match(d.messages.at(-1).text, /必ず帰る/);
 
 // 終わったあと：ランダムな返事と「はじめから」
 r = play([...toChoice, '「ここで待つ」と伝える', '39443417', 'VOICE:3000', 'うん、待ってる', 'もしもし']);
@@ -150,6 +152,6 @@ Object.values(scn.scenes).forEach(sc => [sc.bubbles, sc.nightBubbles, sc.nextDay
 assert.ok(ids.size >= 18, '声の数：' + ids.size);
 ids.forEach(id => assert.ok(fs.readdirSync(__dirname + '/../assets/voice').some(f => f.startsWith(id + '_') || f === id + '.m4a'), id + ' の声のファイルがありません'));
 // 関西弁が残っていないこと
-assert.ok(!/へん[。、？…]|ほんま|ちゃう|やねん|うち、/.test(JSON.stringify(require('../src/scenario.js'))), '関西弁が残っています');
+assert.ok(!/へん[。、？…]|ほんま|ちゃう|やねん|(?<!その)うち、/.test(JSON.stringify(require('../src/scenario.js'))), '関西弁が残っています');
 
 console.log('すべてのテストに合格しました');
