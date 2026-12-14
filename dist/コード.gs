@@ -624,8 +624,11 @@ if (typeof module !== 'undefined') module.exports = SAMPLE_SCENARIO;
  * 南港ラブストーリー LINE Bot（Google Apps Script 用）
  * スプレッドシートのシナリオを読み、LINE のメッセージに返信します。
  */
-var SHEET = { scenes: 'シーン', characters: '登場人物', settings: '設定', players: 'プレイヤー' };
+var SHEET = { scenes: 'シーン', characters: '登場人物', settings: '設定', players: 'プレイヤー', log: 'ログ', report: '集計' };
 var PLAYER_HEADERS = ['ユーザーID', '今のシーン', '選んだ選択肢', '始めた日時', '最後の操作', '翌日メッセージ予定', '状態（触らないでください）'];
+// ログには LINE のユーザーIDを書かず、「プレイヤー」シートの行から作った参加者番号だけを残す
+var LOG_HEADERS = ['日時', '参加者', '種別', 'シーン', '時刻（数値・触らないでください）'];
+var JST_MS = 9 * 3600000;
 
 // ===== スプレッドシートのメニュー =====
 function onOpen() {
@@ -634,6 +637,7 @@ function onOpen() {
     .addItem('② LINEのトークンを登録', 'setToken')
     .addSeparator()
     .addItem('シナリオをチェック', 'checkScenario')
+    .addItem('効果測定の集計を作る', 'buildReport')
     .addItem('プレイヤーの記録をすべて消す', 'clearPlayers')
     .addToUi();
 }
@@ -654,6 +658,7 @@ function setup() {
     players.appendRow(PLAYER_HEADERS);
     styleHeader_(players, PLAYER_HEADERS.length);
   }
+  logSheet_();
   ['シート1', 'Sheet1'].forEach(function (name) {
     var blank = ss.getSheetByName(name);
     if (blank && blank.getLastRow() === 0) ss.deleteSheet(blank);
@@ -715,9 +720,11 @@ function checkScenario() {
 
 function clearPlayers() {
   var ui = SpreadsheetApp.getUi();
-  if (ui.alert('確認', 'プレイヤー全員の進行状況を消します。よろしいですか？', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
-  var sh = SpreadsheetApp.getActive().getSheetByName(SHEET.players);
-  if (sh && sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
+  if (ui.alert('確認', 'プレイヤー全員の進行状況と、効果測定のログを消します。よろしいですか？', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  [SHEET.players, SHEET.log].forEach(function (name) {
+    var sh = SpreadsheetApp.getActive().getSheetByName(name);
+    if (sh && sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
+  });
 }
 
 // ===== LINE からの受信 =====
@@ -742,8 +749,10 @@ function doPost(e) {
       else return;
       try {
         var player = loadPlayer_(userId);
-        var res = Engine.handle(scn, player.state, input, Date.now());
-        savePlayer_(userId, player.row, res.state);
+        var now = Date.now();
+        var res = Engine.handle(scn, player.state, input, now);
+        var row = savePlayer_(userId, player.row, res.state);
+        logEvents_(row, player.state, res.state, input, now);
         callLine_('reply', { replyToken: ev.replyToken, messages: toLine_(scn, res.messages, res.quickReplies) });
       } catch (err) {
         console.error(err && err.stack || err);
@@ -771,7 +780,10 @@ function sendScheduled() {
       var res = Engine.due(scn, state, now);
       if (!res) return;
       savePlayer_(r[0], i + 2, res.state);
-      if (res.messages.length) callLine_('push', { to: r[0], messages: toLine_(scn, res.messages, []) });
+      if (res.messages.length) {
+        callLine_('push', { to: r[0], messages: toLine_(scn, res.messages, []) });
+        appendLog_(i + 2, '翌日メッセージ', res.state.scene, now);
+      }
     });
   } finally {
     lock.releaseLock();
@@ -814,8 +826,82 @@ function savePlayer_(userId, row, state) {
   var fmt = function (ms) { return ms ? Utilities.formatDate(new Date(ms), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm') : ''; };
   var values = [[userId, state.scene, state.choices.join(' / '), fmt(state.startedAt), fmt(state.updatedAt),
     state.pending ? fmt(state.pending.at) : '', JSON.stringify(state)]];
-  if (row) sh.getRange(row, 1, 1, values[0].length).setValues(values);
-  else sh.appendRow(values[0]);
+  if (row) { sh.getRange(row, 1, 1, values[0].length).setValues(values); return row; }
+  sh.appendRow(values[0]);
+  return sh.getLastRow();
+}
+
+// ===== 効果測定のログと集計 =====
+function participantId_(row) { return 'P' + ('0000' + (row - 1)).slice(-4); }
+
+function logSheet_() {
+  var ss = SpreadsheetApp.getActive();
+  var sh = ss.getSheetByName(SHEET.log);
+  if (!sh) { sh = ss.insertSheet(SHEET.log); sh.appendRow(LOG_HEADERS); styleHeader_(sh, LOG_HEADERS.length); }
+  return sh;
+}
+
+function appendLog_(row, kind, scene, now) {
+  var stamp = Utilities.formatDate(new Date(now), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss');
+  logSheet_().appendRow([stamp, participantId_(row), kind, scene, now]);
+}
+
+// 1回の操作で起きたことを記録する：開始・進行・声・結末
+function logEvents_(row, before, after, input, now) {
+  if (input.type === 'audio') appendLog_(row, '声', after.scene, now);
+  if (!before || after.startedAt !== before.startedAt) appendLog_(row, '開始', after.scene, now);
+  else if (after.scene !== before.scene) appendLog_(row, '進行', after.scene, now);
+  if (after.finished && !(before && before.finished && after.startedAt === before.startedAt)) appendLog_(row, '結末', after.scene, now);
+}
+
+// 「ログ」シートから、ATC様への報告に使う数字を「集計」シートにまとめる
+function buildReport() {
+  var data = reportData_();
+  var ss = SpreadsheetApp.getActive();
+  var sh = ss.getSheetByName(SHEET.report) || ss.insertSheet(SHEET.report);
+  sh.clear();
+  sh.getRange(1, 1, data.length, 2).setValues(data);
+  styleHeader_(sh, 2);
+  sh.setColumnWidths(1, 2, 260);
+}
+
+function reportData_() {
+  var sh = logSheet_();
+  var rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, LOG_HEADERS.length).getValues() : [];
+  var people = {}, ends = {}, days = {}, hours = {}, voices = 0;
+  var day = function (ms) { var d = new Date(ms + JST_MS); return d.getUTCFullYear() + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '/' + ('0' + d.getUTCDate()).slice(-2); };
+  rows.forEach(function (r) {
+    var who = r[1], kind = r[2], scene = String(r[3]), ms = Number(r[4]);
+    var p = people[who] = people[who] || { start: 0, firstEnd: 0, endDays: {}, startDays: {} };
+    if (kind === '開始') {
+      if (!p.start) { p.start = ms; days[day(ms)] = (days[day(ms)] || 0) + 1; }
+      p.startDays[day(ms)] = true;
+    } else if (kind === '結末') {
+      if (!p.firstEnd) { p.firstEnd = ms; var h = new Date(ms + JST_MS).getUTCHours(); hours[h] = (hours[h] || 0) + 1; }
+      p.endDays[day(ms)] = true;
+      ends[scene] = (ends[scene] || 0) + 1;
+    } else if (kind === '声') voices++;
+  });
+  var ids = Object.keys(people).filter(function (k) { return people[k].start; });
+  var cleared = ids.filter(function (k) { return people[k].firstEnd; });
+  var mins = cleared.map(function (k) { return (people[k].firstEnd - people[k].start) / 60000; }).filter(function (m) { return m >= 0; }).sort(function (a, b) { return a - b; });
+  var median = mins.length ? Math.round(mins.length % 2 ? mins[(mins.length - 1) / 2] : (mins[mins.length / 2 - 1] + mins[mins.length / 2]) / 2) : '';
+  var again = ids.filter(function (k) { return Object.keys(people[k].startDays).length > 1; }).length;
+  var out = [['項目', '値'],
+    ['集計した日時', Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm')],
+    ['参加者数（物語を始めた人）', ids.length],
+    ['クリアした人', cleared.length],
+    ['クリア率', ids.length ? Math.round(cleared.length / ids.length * 1000) / 10 + '%' : ''],
+    ['開始からクリアまでの時間（中央値・分）', median],
+    ['別の日にもう一度始めた人', again],
+    ['声のメッセージを送った回数', voices],
+    ['', ''], ['結末ごとの到達数', '']];
+  Object.keys(ends).sort().forEach(function (k) { out.push(['　' + k, ends[k]]); });
+  out.push(['', ''], ['クリアした時間帯（初回）', '']);
+  Object.keys(hours).map(Number).sort(function (a, b) { return a - b; }).forEach(function (h) { out.push(['　' + h + '時台', hours[h]]); });
+  out.push(['', ''], ['日別の新しい参加者', '']);
+  Object.keys(days).sort().forEach(function (d) { out.push(['　' + d, days[d]]); });
+  return out;
 }
 
 // ===== LINE への送信 =====

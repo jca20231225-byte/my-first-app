@@ -80,4 +80,15 @@ const pushes = sent.filter(s => s.url.endsWith('/push'));
 assert.strictEqual(pushes.length, 1);
 assert.strictEqual(pushes[0].body.to, 'U1');
 assert.strictEqual(pushes[0].body.messages[0].sender.name, 'カオル');
+// 効果測定：ログに LINE のユーザーIDを残さず、集計表を作れる
+const log = sheets['ログ'].d;
+assert.ok(!JSON.stringify(log).includes('U1'));
+assert.deepStrictEqual(log.slice(1).map(r => r[2]).filter(k => k !== '進行'), ['開始', '声', '結末', '翌日メッセージ']);
+assert.ok(log.slice(1).every(r => r[1] === 'P0001'));
+ctx.buildReport();
+const rep = Object.fromEntries(sheets['集計'].d.map(r => [String(r[0]).trim(), r[1]]));
+assert.strictEqual(rep['参加者数（物語を始めた人）'], 1);
+assert.strictEqual(rep['クリア率'], '100%');
+assert.strictEqual(rep['声のメッセージを送った回数'], 1);
+assert.strictEqual(rep['end_a_fin'], 1);
 console.log('LINE 用プログラムのテストに合格しました（送信 ' + sent.length + ' 回）');
